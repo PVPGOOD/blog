@@ -1,0 +1,9 @@
+{
+  "id": "myblog",
+  "name": "Blog",
+  "version": "1.4.1",
+  "minAppVersion": "1.4.0",
+  "description": "博客内容仓库助手：新建、检查、发布 / 更新 / 转为草稿、修改 slug、在博客中打开、整理全部文章（草稿 / 年份文件夹）；状态栏点击弹出操作菜单。",
+  "author": "Blog",
+  "isDesktopOnly": false
+}

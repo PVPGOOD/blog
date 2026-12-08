@@ -1,0 +1,9 @@
+# Cloudflare Pages 项目配置（前台）
+name = "pvpgood"
+pages_build_output_dir = "./dist"
+compatibility_date = "2026-07-01"
+
+[vars]
+API_ORIGIN = "https://v1.pvpgood.com"
+CANONICAL_HOST = "blog.pvpgood.com"
+SEO_PRERENDER_BODY = "false"

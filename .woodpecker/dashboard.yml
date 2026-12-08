@@ -1,0 +1,40 @@
+# 管理后台（只在内网使用）：推送到 main 时在部署机上构建 Docker 镜像并启动。
+#
+#   Windows agent（Docker Desktop，和后端栈同一台机器）
+#     ci/deploy-local.ps1：docker build（Node 构建 → Caddy 镜像）→ docker compose up → 检查页面与 /api 反代
+#
+#   访问：http://<部署机内网 IP>:31081/ ；/api/* 由 Caddy 反代到后端容器 blog-api:8080
+#   镜像不推送 registry；不部署到任何公网（Cloudflare 等）。
+#
+# 仓库 secret：dashboard_deploy_dir，指向部署目录。
+labels:
+  ci: domain-windows
+  platform: windows/amd64
+
+when:
+  - event: push
+    branch: main
+    path:
+      include: ['blog-dashboard/**', 'blog/package.json', 'blog-common/**', 'package.json', 'package-lock.json', 'knip.json', '.woodpecker/dashboard.yml']
+  - event: manual
+    branch: main
+
+# 同一时间只允许一次部署
+concurrency: 1
+
+clone:
+  - name: git
+    image: plugin-git
+    settings:
+      lfs: false
+
+steps:
+  - name: deploy-dashboard
+    image: powershell
+    environment:
+      # Woodpecker local backend 会按步骤改写 HOME/USERPROFILE，需写绝对路径
+      DEPLOY_DIR:
+        from_secret: dashboard_deploy_dir
+    commands:
+      - Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+      - ./blog-dashboard/ci/deploy-local.ps1

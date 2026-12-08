@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\Blog.Modules.Site.Contracts\Blog.Modules.Site.Contracts.csproj" />
+    <ProjectReference Include="..\..\Content\Blog.Modules.Content.Contracts\Blog.Modules.Content.Contracts.csproj" />
+    <ProjectReference Include="..\..\Comments\Blog.Modules.Comments.Contracts\Blog.Modules.Comments.Contracts.csproj" />
+    <ProjectReference Include="..\..\Links\Blog.Modules.Links.Contracts\Blog.Modules.Links.Contracts.csproj" />
+    <ProjectReference Include="..\..\Media\Blog.Modules.Media.Contracts\Blog.Modules.Media.Contracts.csproj" />
+    <ProjectReference Include="..\..\Identity\Blog.Modules.Identity.Contracts\Blog.Modules.Identity.Contracts.csproj" />
+    <ProjectReference Include="..\..\Analytics\Blog.Modules.Analytics.Contracts\Blog.Modules.Analytics.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\Blog.BuildingBlocks\Blog.BuildingBlocks.csproj" />
+  </ItemGroup>
+
+</Project>

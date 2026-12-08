@@ -1,0 +1,345 @@
+/* 两个站点共用的设计系统与基础样式。字体（fonts.css）各站点自己提供；代码高亮样式见 hljs.css。 */
+
+/* ============== 设计系统 ============== */
+:root {
+  /* 主字体链：先用 'Inter Fallback'（index.html 里 size-adjust 调整过），
+     避免 Inter woff2 加载完后字号突变导致的 layout shift。 */
+  --font-sans: 'Inter', 'Inter Fallback', system-ui, -apple-system, 'Segoe UI', Roboto,
+    'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  --font-mono: 'JetBrains Mono', 'JetBrains Mono Fallback', ui-monospace, SFMono-Regular,
+    Menlo, Consolas, 'Liberation Mono', 'Courier New', monospace;
+  --font-serif: 'Source Serif 4', 'Source Serif Pro', 'Noto Serif SC',
+    'Songti SC', 'STSong', Georgia, serif;
+
+  /* 两组 scope，由 useFonts 在 JS 端注入 */
+  --site-display: var(--font-sans);
+  --site-body: var(--font-sans);
+  --site-size: 16px;
+  --reader-display: var(--font-sans);
+  --reader-body: var(--font-sans);
+  --reader-size: 1.08rem;
+
+  /* 全局语义变量：默认指向 site scope */
+  --font-body: var(--site-body);
+  --font-display: var(--site-display);
+  --font-code: var(--font-mono);
+
+  --radius-sm: 6px;
+  --radius: 12px;
+  --radius-lg: 18px;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow: 0 6px 24px -10px rgba(0, 0, 0, 0.18);
+  --shadow-lg: 0 24px 60px -24px rgba(0, 0, 0, 0.3);
+
+  --transition: 200ms cubic-bezier(0.4, 0, 0.2, 1);
+  --max-w: 1240px;
+
+  /* 阅读器排版（受 useReaderSettings 控制） */
+  --reader-font-size: var(--reader-size);
+  --reader-width: 820px;
+}
+
+/* 阅读 scope：文章页内一切元素都切到 reader 字体 */
+.reader-scope {
+  --font-body: var(--reader-body);
+  --font-display: var(--reader-display);
+  --reader-font: var(--reader-body);
+  font-weight: var(--reader-weight, 400);
+}
+
+/* ============================================================
+ * 主题颜色变量由 useThemes (src/composables/useThemes.ts) 在 JS 层注入到 :root。
+ * 主题定义在 src/themes/{light,dark}.ts。
+ * 增加新主题：新建 src/themes/xxx.ts + 在 themes/index.ts 注册。
+ *
+ * 这里仅在初次渲染前提供一个最小的浅色 fallback，
+ * 避免 JS 加载完成前出现颜色为空。
+ * ============================================================ */
+:root,
+:root[data-theme='light'] {
+  --bg: #f8fafd;
+  --text: #1f1f1f;
+  --accent: #0b57d0;
+  --border: #dde3ea;
+}
+:root[data-theme='dark'] {
+  --bg: #222222;
+  --text: #e3e3e3;
+  --accent: #a8c7fa;
+  --border: #3c3d3f;
+}
+
+/* ============== 重置 ============== */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: var(--site-size, 16px);
+  font-weight: var(--site-weight, 400);
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  font-feature-settings: 'cv05', 'ss01';
+  transition: background-color var(--transition), color var(--transition);
+}
+
+/* ============== 亚克力光晕背景 ============== */
+body::before,
+body::after {
+  content: '';
+  position: fixed;
+  pointer-events: none;
+  z-index: -2;
+  filter: blur(80px);
+  opacity: 0.85;
+  transition: opacity 600ms ease;
+  border-radius: 50%;
+}
+body::before {
+  top: -180px;
+  left: -120px;
+  width: 520px;
+  height: 520px;
+  background: radial-gradient(circle, var(--glow-1), transparent 65%);
+}
+body::after {
+  bottom: -200px;
+  right: -120px;
+  width: 600px;
+  height: 600px;
+  background: radial-gradient(circle, var(--glow-2), transparent 65%);
+}
+
+/* 中央装饰光斑
+   注意：上一版用 animation: float 让光斑持续位移，被 Lighthouse
+   计入 CLS（layout-shift score 0.76）。改为静态 + 用 will-change/contain
+   暗示渲染层独立，避免触发布局抖动。 */
+.app-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+  /* 把整个装饰背景从主文档流的 layout/paint 计算中隔离出去 */
+  contain: layout paint style;
+}
+.app-bg::before {
+  content: '';
+  position: absolute;
+  top: 30%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 700px;
+  height: 700px;
+  background: radial-gradient(circle, var(--glow-3), transparent 70%);
+  filter: blur(100px);
+  opacity: 0.5;
+  border-radius: 50%;
+  /* 不再 animation：CLS 友好；如要保留呼吸感，可走 GPU-only 的
+     opacity 渐变，避免 transform 动画。 */
+  will-change: opacity;
+}
+
+/* 网格纹理（极淡） */
+.app-bg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(var(--border) 1px, transparent 1px),
+    linear-gradient(90deg, var(--border) 1px, transparent 1px);
+  background-size: 32px 32px;
+  mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
+  -webkit-mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
+  opacity: 0.4;
+}
+
+/* 纯黑主题不叠加光斑或网格，避免背景出现灰蓝色块。 */
+:root[data-theme='dark'] body::before,
+:root[data-theme='dark'] body::after,
+:root[data-theme='dark'] .app-bg::before,
+:root[data-theme='dark'] .app-bg::after {
+  opacity: 0;
+}
+
+::selection {
+  background: var(--selection);
+  color: var(--text);
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+  transition: color var(--transition);
+}
+a:hover { color: var(--accent); }
+
+img { max-width: 100%; display: block; }
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+}
+button { cursor: pointer; }
+
+hr {
+  border: none;
+  border-top: 1px dashed var(--border-strong);
+  margin: 2rem 0;
+}
+
+/* 滚动条 */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--accent);
+  background-clip: padding-box;
+  border: 2px solid transparent;
+}
+/* ============== 工具类 ============== */
+.container {
+  width: 100%;
+  max-width: var(--max-w);
+  margin: 0 auto;
+  padding: 0 1.5rem;
+}
+
+/* 文章靠左模式直接使用屏幕宽度；离开文章页后由组件清理该标记。 */
+:root[data-article-reading-style='indented'] .main.wide.container {
+  max-width: none;
+  margin-left: 0;
+  margin-right: 0;
+  padding-left: clamp(2rem, 3vw, 3.5rem);
+  padding-right: 1.5rem;
+}
+
+.muted { color: var(--text-muted); }
+.accent { color: var(--accent); }
+
+/* 虚线分隔 */
+.divider-dashed {
+  height: 1px;
+  background-image: linear-gradient(
+    to right,
+    transparent,
+    var(--border-strong) 8%,
+    var(--border-strong) 92%,
+    transparent
+  );
+  background-size: 8px 1px;
+  background-repeat: repeat-x;
+  border: none;
+  margin: 2rem 0;
+}
+hr.dashed,
+.hr-dashed {
+  border: none;
+  border-top: 1px dashed var(--border-strong);
+}
+
+/* 玻璃面板 */
+.glass {
+  background: var(--bg-elev);
+  backdrop-filter: saturate(160%) blur(20px);
+  -webkit-backdrop-filter: saturate(160%) blur(20px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    var(--shadow-sm);
+}
+
+/* 按钮 */
+.btn-icon {
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  transition: all var(--transition);
+}
+.btn-icon:hover {
+  background: var(--bg-soft);
+  color: var(--accent);
+  border-color: var(--border);
+}
+
+/* 焦点环 */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* 进入动画 */
+/* 进场动画。
+   只做 opacity 淡入，不做 transform 位移，避免任何被 Lighthouse 计入 CLS 的可能。
+   减少动效（prefers-reduced-motion）时直接关掉。 */
+@keyframes fadeUp {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+.fade-up {
+  animation: fadeUp 0.45s ease both;
+  will-change: opacity;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fade-up { animation: none; }
+}
+
+/* ============== 文章图片 hover 浮动预览 ============== */
+.md-img-preview {
+  position: fixed;
+  z-index: 250;
+  background: var(--bg-elev-strong);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-lg);
+  padding: 6px;
+  pointer-events: none;
+  opacity: 0;
+  transform: scale(0.96);
+  transform-origin: center;
+  transition: opacity 140ms ease, transform 140ms ease;
+}
+.md-img-preview.is-visible {
+  opacity: 1;
+  transform: scale(1);
+}
+.md-img-preview img {
+  display: block;
+  max-width: 100%;
+  max-height: calc(88vh - 12px);
+  width: auto;
+  height: auto;
+  border-radius: 4px;
+  background: var(--bg-soft);
+}
+
+/* Markdown 正文样式由 <MarkdownRenderer/> 自包含 */

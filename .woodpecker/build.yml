@@ -1,0 +1,51 @@
+# 发布构建：只由 semver tag（vX.Y.Z）触发，普通 commit 不构建。
+#
+#   test → build（dotnet publish linux-x64）→ package（buildah 打镜像推 zot）
+#
+# 镜像：<registry>/blog/blog-api:<sha>-amd64，外加 :X.Y.Z 与 :latest。
+# 部署在 deploy.yml（依赖本 workflow）。
+labels:
+  ci: domain-linux-native
+  platform: linux/amd64
+
+when:
+  - event: tag
+    ref: refs/tags/v*
+
+clone:
+  - name: git
+    image: plugin-git
+    settings:
+      lfs: false
+
+steps:
+  - name: test
+    image: bash
+    environment:
+      NUGET_PACKAGES:
+        from_secret: nuget_packages
+    commands:
+      - cd blog.backend
+      - bash ci/test.sh
+
+  - name: build
+    image: bash
+    environment:
+      NUGET_PACKAGES:
+        from_secret: nuget_packages
+    commands:
+      - cd blog.backend
+      - bash ci/build.sh
+
+  - name: package
+    image: bash
+    environment:
+      ZOT_USERNAME:
+        from_secret: zot_username
+      ZOT_PASSWORD:
+        from_secret: zot_password
+      ZOT_REGISTRY:
+        from_secret: zot_registry
+    commands:
+      - cd blog.backend
+      - bash ci/package.sh

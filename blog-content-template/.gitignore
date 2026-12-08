@@ -1,0 +1,9 @@
+# Obsidian 个人窗口状态与缓存
+.obsidian/workspace.json
+.obsidian/workspace-mobile.json
+.obsidian/cache/
+.trash/
+
+# 系统文件
+.DS_Store
+Thumbs.db

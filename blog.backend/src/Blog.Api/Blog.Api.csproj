@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <RootNamespace>Blog.Api</RootNamespace>
+    <UserSecretsId>blog-api</UserSecretsId>
+    <!-- NativeAOT 发布；同时启用 Minimal API 的 RequestDelegateGenerator 与 JSON/配置源生成 -->
+    <PublishAot>true</PublishAot>
+    <!-- 发布产物只保留单个可执行文件：不输出 .dbg（各项目 .pdb 由 Directory.Build.props 关闭） -->
+    <StripSymbols>true</StripSymbols>
+  </PropertyGroup>
+
+  <!-- dotnet publish（NativeAOT）时定义 NATIVE_AOT，BuildInfo.Runtime 据此区分 native-aot / jit。
+       运行时判断（Assembly.Location、IsDynamicCodeSupported）要么被 ILC 报 IL3000，要么在 JIT 下也返回 false。 -->
+  <PropertyGroup Condition="'$(_IsPublishing)' == 'true' and '$(PublishAot)' == 'true'">
+    <DefineConstants>$(DefineConstants);NATIVE_AOT</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Blog.BuildingBlocks\Blog.BuildingBlocks.csproj" />
+    <ProjectReference Include="..\Modules\Identity\Blog.Modules.Identity\Blog.Modules.Identity.csproj" />
+    <ProjectReference Include="..\Modules\Content\Blog.Modules.Content\Blog.Modules.Content.csproj" />
+    <ProjectReference Include="..\Modules\Comments\Blog.Modules.Comments\Blog.Modules.Comments.csproj" />
+    <ProjectReference Include="..\Modules\Links\Blog.Modules.Links\Blog.Modules.Links.csproj" />
+    <ProjectReference Include="..\Modules\Media\Blog.Modules.Media\Blog.Modules.Media.csproj" />
+    <ProjectReference Include="..\Modules\Analytics\Blog.Modules.Analytics\Blog.Modules.Analytics.csproj" />
+    <ProjectReference Include="..\Modules\Site\Blog.Modules.Site\Blog.Modules.Site.csproj" />
+    <ProjectReference Include="..\Modules\Audit\Blog.Modules.Audit\Blog.Modules.Audit.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Microsoft.OpenApi" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="moderation-words.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,58 @@
+# 构建前台并直传 Cloudflare Pages（Gitea 不是 Pages 支持的 Git 集成，所以在 CI 里构建后用 Wrangler 上传）。
+#
+#   项目：pvpgood（wrangler.toml）  域名：https://blog.pvpgood.com
+#   functions/ 边缘函数（SEO head 注入、sitemap/robots/rss 代理）随 dist 一起部署，
+#   变量 API_ORIGIN / CANONICAL_HOST 在 wrangler.toml。
+#
+#   前台或共享依赖变更推送到 main 时自动部署，也可手动重发 main。
+#   前台与后端的版本契约在运行时核对（src/api/contract.ts），不依赖前台版本号。
+#
+# 仓库 secrets：cloudflare_account_id、cloudflare_api_token（Cloudflare Pages: Edit）。
+# 只在 Linux agent 上运行（agent 标签不再是必须匹配时，避免被分到 Windows agent）
+labels:
+  platform: linux/amd64
+# Linux agent 用 local 后端：image 表示执行命令的 shell，命令直接在宿主机上运行，需要宿主机装有 Node 24 与 npm
+
+when:
+  - event: push
+    branch: main
+    path:
+      include: ['blog/**', 'blog-common/**', 'package.json', 'package-lock.json', 'knip.json', '.woodpecker/frontend.yml']
+  - event: manual
+    branch: main
+
+# 用 Woodpecker 为当前仓库提供的克隆地址和授权凭据。
+# 仓库不用 LFS，Linux agent 上也没装 git-lfs，关掉
+clone:
+  - name: git
+    image: woodpeckerci/plugin-git:latest
+    settings:
+      lfs: false
+
+steps:
+  - name: build
+    image: bash
+    commands:
+      - set -euo pipefail
+      - npm ci --no-audit --no-fund
+      # 类型检查（含未使用变量）、死代码（knip）、重复代码（jscpd），不通过就不部署
+      - npm run check -w blog-common
+      - npm run build -w blog-common
+      - npm run check -w blog
+      # 构建含 vue-tsc 类型检查；API 地址来自 .env.production
+      - npm run build -w blog
+
+  - name: deploy
+    image: bash
+    environment:
+      CLOUDFLARE_ACCOUNT_ID:
+        from_secret: cloudflare_account_id
+      CLOUDFLARE_API_TOKEN:
+        from_secret: cloudflare_api_token
+    commands:
+      - set -euo pipefail
+      # 去掉 wrangler 账号缓存，避免覆盖环境变量里的凭据
+      - cd blog
+      - rm -rf ../node_modules/.cache/wrangler node_modules/.cache/wrangler .wrangler
+      # 只部署到已有项目 pvpgood（域名只绑 blog.pvpgood.com）；不自动创建项目，项目名写错时直接失败
+      - npx wrangler pages deploy dist --project-name=pvpgood --branch=main --commit-hash="$CI_COMMIT_SHA" --commit-dirty=true

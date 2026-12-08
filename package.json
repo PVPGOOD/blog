@@ -1,0 +1,18 @@
+{
+  "name": "blog-monorepo",
+  "private": true,
+  "workspaces": ["blog", "blog-dashboard", "blog-common"],
+  "scripts": {
+    "api:build": "wsl -d Debian -- bash -l blog.backend/scripts/build-image.sh",
+    "api:up": "npm run api:build && npm run api:start",
+    "api:start": "docker compose -f blog.backend/compose.yaml up -d",
+    "api:down": "docker compose -f blog.backend/compose.yaml down",
+    "api:logs": "docker compose -f blog.backend/compose.yaml logs -f api",
+    "api:create-admin": "docker compose -f blog.backend/compose.yaml run --rm api create-admin",
+    "dev:blog": "npm run build -w blog-common && npm run dev -w blog --",
+    "dev:dashboard": "npm run build -w blog-common && npm run dev -w blog-dashboard --",
+    "check": "npm run check -w blog-common && npm run build -w blog-common && npm run check -w blog && npm run check -w blog-dashboard && npm --prefix blog-obsidian test",
+    "build:blog": "npm run build -w blog-common && npm run build -w blog",
+    "build:dashboard": "npm run build -w blog-common && npm run build -w blog-dashboard"
+  }
+}

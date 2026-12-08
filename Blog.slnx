@@ -1,0 +1,48 @@
+<Solution>
+  <Folder Name="/Backend/">
+    <Project Path="blog.backend/src/Blog.Api/Blog.Api.csproj" />
+    <Project Path="blog.backend/src/Blog.BuildingBlocks/Blog.BuildingBlocks.csproj" />
+  </Folder>
+  <Folder Name="/Backend/Modules/Identity/">
+    <Project Path="blog.backend/src/Modules/Identity/Blog.Modules.Identity/Blog.Modules.Identity.csproj" />
+    <Project Path="blog.backend/src/Modules/Identity/Blog.Modules.Identity.Contracts/Blog.Modules.Identity.Contracts.csproj" />
+  </Folder>
+  <Folder Name="/Backend/Modules/Content/">
+    <Project Path="blog.backend/src/Modules/Content/Blog.Modules.Content/Blog.Modules.Content.csproj" />
+    <Project Path="blog.backend/src/Modules/Content/Blog.Modules.Content.Contracts/Blog.Modules.Content.Contracts.csproj" />
+  </Folder>
+  <Folder Name="/Backend/Modules/Comments/">
+    <Project Path="blog.backend/src/Modules/Comments/Blog.Modules.Comments/Blog.Modules.Comments.csproj" />
+    <Project Path="blog.backend/src/Modules/Comments/Blog.Modules.Comments.Contracts/Blog.Modules.Comments.Contracts.csproj" />
+  </Folder>
+  <Folder Name="/Backend/Modules/Links/">
+    <Project Path="blog.backend/src/Modules/Links/Blog.Modules.Links/Blog.Modules.Links.csproj" />
+    <Project Path="blog.backend/src/Modules/Links/Blog.Modules.Links.Contracts/Blog.Modules.Links.Contracts.csproj" />
+  </Folder>
+  <Folder Name="/Backend/Modules/Media/">
+    <Project Path="blog.backend/src/Modules/Media/Blog.Modules.Media/Blog.Modules.Media.csproj" />
+    <Project Path="blog.backend/src/Modules/Media/Blog.Modules.Media.Contracts/Blog.Modules.Media.Contracts.csproj" />
+  </Folder>
+  <Folder Name="/Backend/Modules/Analytics/">
+    <Project Path="blog.backend/src/Modules/Analytics/Blog.Modules.Analytics/Blog.Modules.Analytics.csproj" />
+    <Project Path="blog.backend/src/Modules/Analytics/Blog.Modules.Analytics.Contracts/Blog.Modules.Analytics.Contracts.csproj" />
+  </Folder>
+  <Folder Name="/Backend/Modules/Site/">
+    <Project Path="blog.backend/src/Modules/Site/Blog.Modules.Site/Blog.Modules.Site.csproj" />
+    <Project Path="blog.backend/src/Modules/Site/Blog.Modules.Site.Contracts/Blog.Modules.Site.Contracts.csproj" />
+  </Folder>
+  <Folder Name="/Backend/Modules/Audit/">
+    <Project Path="blog.backend/src/Modules/Audit/Blog.Modules.Audit/Blog.Modules.Audit.csproj" />
+    <Project Path="blog.backend/src/Modules/Audit/Blog.Modules.Audit.Contracts/Blog.Modules.Audit.Contracts.csproj" />
+  </Folder>
+  <Folder Name="/Backend/Tests/">
+    <Project Path="blog.backend/tests/Blog.UnitTests/Blog.UnitTests.csproj" />
+    <Project Path="blog.backend/tests/Blog.ArchitectureTests/Blog.ArchitectureTests.csproj" />
+    <Project Path="blog.backend/tests/Blog.Api.Tests/Blog.Api.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Workspace/">
+    <File Path="README.md" />
+    <File Path="package.json" />
+    <File Path="blog.backend/compose.yaml" />
+  </Folder>
+</Solution>

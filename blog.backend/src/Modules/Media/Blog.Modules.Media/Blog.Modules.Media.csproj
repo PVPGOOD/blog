@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\Blog.Modules.Media.Contracts\Blog.Modules.Media.Contracts.csproj" />
+    <ProjectReference Include="..\..\Content\Blog.Modules.Content.Contracts\Blog.Modules.Content.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\Blog.BuildingBlocks\Blog.BuildingBlocks.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="AWSSDK.S3" />
+  </ItemGroup>
+
+</Project>

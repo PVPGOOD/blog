@@ -1,0 +1,128 @@
+/*
+ * 后台通用控件：按钮、行内操作、表单输入、页头、错误文字。
+ * 取值以各页面原来最常见的写法为准。页面的 <style scoped> 里只写本页的布局（位置、间距、宽度），
+ * 不要再重新定义这些类的外观；确实需要不同外观时加修饰类（如 .sm、.danger），在这里统一定义。
+ */
+
+/* ============== 按钮 ============== */
+.btn-primary,
+.btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.55rem 1.2rem;
+  border-radius: 999px;
+  font-family: var(--font-display);
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transition);
+}
+.btn-primary {
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+.btn-primary.danger { background: var(--danger); border-color: var(--danger); }
+
+.btn-ghost {
+  border: 1px dashed var(--border-strong);
+  background: transparent;
+  color: var(--text-muted);
+}
+.btn-ghost:hover:not(:disabled) { color: var(--accent); border-color: var(--accent); border-style: solid; }
+.btn-ghost.danger { color: var(--danger); }
+.btn-ghost.danger:hover:not(:disabled) { color: var(--danger); border-color: var(--danger); }
+
+.btn-primary:disabled,
+.btn-ghost:disabled { opacity: 0.55; cursor: not-allowed; }
+
+.btn-primary.sm { padding: 0.4rem 0.9rem; font-size: 0.8rem; }
+.btn-ghost.sm { padding: 0.28rem 0.7rem; font-size: 0.74rem; }
+
+/* ============== 行内操作（列表行、表格里的小按钮） ============== */
+.op {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  background: transparent;
+  border: 1px dashed var(--border-strong);
+  color: var(--text-muted);
+  font-family: var(--font-display);
+  font-size: 0.74rem;
+  cursor: pointer;
+}
+.op:hover:not(:disabled) { color: var(--accent); border-color: var(--accent); border-style: solid; }
+.op.danger:hover:not(:disabled) { color: var(--danger); border-color: var(--danger); }
+.op:disabled { opacity: 0.4; cursor: default; }
+
+/* ============== 表单输入 ============== */
+.field input,
+.field select,
+.field textarea {
+  padding: 0.5rem 0.75rem;
+  background: var(--bg-elev-strong);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 0.92rem;
+}
+.field input:focus,
+.field select:focus,
+.field textarea:focus { outline: none; border-color: var(--accent); }
+
+/* ============== 开关（带说明的一行，整行可点击） ============== */
+.toggle-row {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 0.85rem;
+  padding: 0.7rem 0.85rem;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+  user-select: none;
+}
+.toggle-row strong { display: block; font-size: 0.9rem; color: var(--text); }
+.toggle-row small { display: block; margin-top: 0.15rem; font-size: 0.74rem; color: var(--text-muted); line-height: 1.5; }
+.toggle-row code { font-family: var(--font-code); font-size: 0.78rem; padding: 0.05em 0.35em; background: var(--code-bg); border: 1px solid var(--border); border-radius: 3px; color: var(--accent); }
+
+.toggle {
+  appearance: none;
+  width: 44px; height: 24px;
+  background: var(--bg-elev-strong);
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  position: relative;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background var(--transition), border-color var(--transition);
+}
+.toggle::before {
+  content: '';
+  position: absolute; top: 2px; left: 2px;
+  width: 18px; height: 18px;
+  border-radius: 50%;
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  transition: transform var(--transition);
+}
+.toggle:checked { background: var(--accent); border-color: var(--accent); }
+.toggle:checked::before { transform: translateX(20px); border-color: var(--accent); }
+.toggle:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* ============== 页头与错误文字（.muted 是 base.css 的全局工具类，不在这里定义） ============== */
+.head { padding: 0 0 1.2rem; }
+.title {
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  margin: 0 0 0.2rem;
+  letter-spacing: -0.02em;
+}
+.err {
+  color: var(--danger);
+  font-family: var(--font-display);
+}

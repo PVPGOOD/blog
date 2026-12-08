@@ -1,0 +1,65 @@
+name: blog
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-blog}
+      POSTGRES_USER: ${POSTGRES_USER:-blog}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-blog}
+    ports:
+      # 只绑本机，便于本地 dotnet run / 调试；本机 5432 常被其他项目占用，默认用 55432
+      - "127.0.0.1:${POSTGRES_PORT:-55432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-blog} -d ${POSTGRES_DB:-blog}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    # 镜像由 WSL 构建：npm run api:build（blog.backend/scripts/build-image.sh）
+    image: blog-api:latest
+    pull_policy: never
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      # 只绑本机：开发时给 Vite 代理用，生产时给宿主机 Caddy 反代用
+      - "127.0.0.1:${API_PORT:-5080}:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
+      ConnectionStrings__Blog: Host=postgres;Port=5432;Database=${POSTGRES_DB:-blog};Username=${POSTGRES_USER:-blog};Password=${POSTGRES_PASSWORD:-blog};GSS Encryption Mode=Disable
+      # 宿主机反代经 Docker 网关进入容器，需信任该网段才能拿到真实访客 IP
+      ForwardedHeaders__KnownNetworks__0: ${TRUSTED_PROXY_CIDR:-172.16.0.0/12}
+      Site__SiteUrl: ${SITE_URL:-https://blog.pvpgood.com}
+      # 后台接口只接受带此密钥（X-Admin-Gateway）的请求；本地开发默认值与 blog-dashboard 的 Vite 代理一致
+      AdminGateway__Key: ${ADMIN_GATEWAY_KEY:-local-dev-admin-gateway-key-0123456789}
+      Cors__Origins__0: http://localhost:5173
+      Cors__Origins__1: http://localhost:5174
+      Cors__Origins__2: ${SITE_URL:-https://blog.pvpgood.com}
+      Cors__Origins__3: ${DASHBOARD_URL:-https://dash.pvpgood.com}
+      Auth__AllowedReturnUrls__0: ${DASHBOARD_URL:-https://dash.pvpgood.com}
+      Storage__Endpoint: ${STORAGE_ENDPOINT:-}
+      Storage__Bucket: ${STORAGE_BUCKET:-}
+      Storage__AccessKey: ${STORAGE_ACCESS_KEY:-}
+      Storage__SecretKey: ${STORAGE_SECRET_KEY:-}
+      Storage__PublicBaseUrl: ${STORAGE_PUBLIC_BASE_URL:-}
+      HumanCheck__Provider: ${HUMAN_CHECK_PROVIDER:-none}
+      HumanCheck__SiteKey: ${HUMAN_CHECK_SITE_KEY:-}
+      HumanCheck__SecretKey: ${HUMAN_CHECK_SECRET_KEY:-}
+    volumes:
+      # DataProtection 密钥：重建容器后已签发的外部登录状态 / 加密 Cookie 仍可解密
+      - apikeys:/data/keys
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "5"
+
+volumes:
+  pgdata:
+  apikeys:

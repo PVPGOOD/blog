@@ -1,0 +1,27 @@
+# 后端或内容模板改动时执行单元与架构测试；发布仍通过 vX.Y.Z。
+labels:
+  ci: domain-linux-native
+  platform: linux/amd64
+
+when:
+  - event: manual
+  - event: push
+    branch: main
+    path:
+      include: ['Blog.slnx', 'blog.backend/**', 'blog-content-template/**', '.woodpecker/test.yml']
+
+clone:
+  - name: git
+    image: plugin-git
+    settings:
+      lfs: false
+
+steps:
+  - name: test
+    image: bash
+    environment:
+      NUGET_PACKAGES:
+        from_secret: nuget_packages
+    commands:
+      - cd blog.backend
+      - bash ci/test.sh

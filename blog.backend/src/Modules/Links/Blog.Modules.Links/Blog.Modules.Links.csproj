@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\Blog.Modules.Links.Contracts\Blog.Modules.Links.Contracts.csproj" />
+    <ProjectReference Include="..\..\Site\Blog.Modules.Site.Contracts\Blog.Modules.Site.Contracts.csproj" />
+    <ProjectReference Include="..\..\Content\Blog.Modules.Content.Contracts\Blog.Modules.Content.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\Blog.BuildingBlocks\Blog.BuildingBlocks.csproj" />
+  </ItemGroup>
+
+</Project>

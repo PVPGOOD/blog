@@ -1,0 +1,14 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "ignoreExportsUsedInFile": true,
+  "workspaces": {
+    "blog": {
+      "entry": ["functions/**/*.ts", "public/theme-init.js"],
+      "ignore": ["src/env.d.ts"],
+      "ignoreDependencies": ["wrangler"]
+    },
+    "blog-dashboard": {
+      "ignore": ["src/env.d.ts"]
+    }
+  }
+}

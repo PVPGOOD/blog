@@ -1,0 +1,36 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- 生成的 EF 迁移代码不参与警告即错误 -->
+    <WarningsNotAsErrors>CS1591</WarningsNotAsErrors>
+    <InvariantGlobalization>false</InvariantGlobalization>
+
+    <!-- 所有项目的编译产物统一放在 dist/（bin/obj/publish 按项目分目录，互不覆盖） -->
+    <UseArtifactsOutput>true</UseArtifactsOutput>
+    <ArtifactsPath>$(MSBuildThisFileDirectory)dist</ArtifactsPath>
+
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+
+  <!-- NativeAOT：业务代码项目开启 AOT / 裁剪分析器，编译期就报告不兼容的写法（警告即错误） -->
+  <PropertyGroup Condition="!$(MSBuildProjectName.EndsWith('Tests'))">
+    <IsAotCompatible>true</IsAotCompatible>
+    <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
+    <EnableConfigurationBindingGenerator>true</EnableConfigurationBindingGenerator>
+  </PropertyGroup>
+
+  <!-- 模块数据库脚本：Persistence/Sql/NNN_name.sql 以 sql/NNN_name.sql 嵌入，由 SqlMigrationInitializer 执行 -->
+  <ItemGroup Condition="$(MSBuildProjectName.StartsWith('Blog.Modules.')) And !$(MSBuildProjectName.EndsWith('.Contracts'))">
+    <EmbeddedResource Include="Persistence/Sql/*.sql" LogicalName="sql/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <!-- 模块实现项目的 internal 类型对测试项目可见 -->
+  <ItemGroup Condition="$(MSBuildProjectName.StartsWith('Blog.Modules.')) Or '$(MSBuildProjectName)' == 'Blog.Api' Or '$(MSBuildProjectName)' == 'Blog.BuildingBlocks'">
+    <InternalsVisibleTo Include="Blog.UnitTests" />
+    <InternalsVisibleTo Include="Blog.Api.Tests" />
+  </ItemGroup>
+</Project>

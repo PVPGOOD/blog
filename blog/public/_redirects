@@ -1,0 +1,2 @@
+# 301/404/410、sitemap/robots/rss 代理由 functions/[[path]].ts 处理；这里只保留 SPA 兜底
+/* /index.html 200

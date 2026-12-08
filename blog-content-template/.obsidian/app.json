@@ -1,0 +1,10 @@
+{
+  "attachmentFolderPath": "posts/assets",
+  "newLinkFormat": "shortest",
+  "useMarkdownLinks": true,
+  "alwaysUpdateLinks": true,
+  "newFileLocation": "folder",
+  "newFileFolderPath": "posts/drafts",
+  "showUnsupportedFiles": false,
+  "propertiesInDocument": "visible"
+}

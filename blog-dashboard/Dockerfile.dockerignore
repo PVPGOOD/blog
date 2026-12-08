@@ -1,0 +1,17 @@
+**
+!package.json
+!package-lock.json
+!knip.json
+!blog
+!blog/package.json
+!blog-dashboard
+!blog-dashboard/**
+!blog-common
+!blog-common/**
+**/node_modules
+**/dist
+**/.git
+**/.env
+**/.env.*
+!blog-dashboard/.env.production
+**/*.tsbuildinfo

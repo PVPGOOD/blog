@@ -1,0 +1,32 @@
+# 发布后自动部署到本机 Docker 栈（运行在有 Docker Desktop 的 Windows agent 上）。
+# 部署目录需事先准备 docker-compose.yml（= compose.deploy.yaml）与 .env，见 README「部署」。
+labels:
+  ci: domain-windows
+  platform: windows/amd64
+
+when:
+  - event: tag
+    ref: refs/tags/v*
+
+depends_on:
+  - build
+
+# 同一时间只允许一次部署
+concurrency: 1
+
+clone:
+  - name: git
+    image: plugin-git
+    settings:
+      lfs: false
+
+steps:
+  - name: deploy-backend
+    image: powershell
+    environment:
+      # Woodpecker local backend 会按步骤改写 HOME/USERPROFILE，无法推导，需写绝对路径
+      DEPLOY_DIR:
+        from_secret: backend_deploy_dir
+    commands:
+      - Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+      - ./blog.backend/ci/deploy-local.ps1

@@ -1,0 +1,12 @@
+v1.pvpgood.com {
+    encode zstd gzip
+
+    header X-Robots-Tag "noindex, nofollow, noarchive, nosnippet"
+
+    reverse_proxy 127.0.0.1:5080
+
+    log {
+        output stdout
+        format console
+    }
+}

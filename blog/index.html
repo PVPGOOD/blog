@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48 64x64" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- title、description、robots、canonical、Open Graph、Twitter、JSON-LD 全部由边缘函数按服务端 SEO 引擎注入，
+         站内路由切换由 useSeo 更新；站点名称等在后台修改，这里不写死。 -->
+
+    <!-- Google Fonts (gstatic CDN, woff2 + 子集化)
+         异步加载技巧：
+           1. 用 rel="preload" + as="style" 抢先并行下载 CSS
+           2. /theme-init.js 再用脚本插入同地址的 stylesheet（脚本插入的样式表不阻塞渲染，且无需内联 onload，兼容 CSP）
+           3. <noscript> 兜底，禁用 JS 时仍能用同步加载
+         好处：CSS 不进入 critical path，渲染不被阻塞 ~250ms。 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+
+    <!-- Preload Inter 400/600 latin 子集，让首屏字体抢先到位，避免 swap 触发 CLS。
+         其它子集（cyrillic / greek / vietnamese）由 Google CSS 按 unicode-range 懒加载。 -->
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      href="https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1ZL7.woff2"
+      crossorigin
+    />
+
+    <link
+      rel="preload"
+      as="style"
+      data-async-css
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:ital,wght@0,400;0,500;0,700;1,400&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@400;500;600;700&family=Source+Serif+4:ital,wght@0,400;0,600;1,400&display=swap"
+    />
+    <noscript>
+      <link
+        rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:ital,wght@0,400;0,500;0,700;1,400&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@400;500;600;700&family=Source+Serif+4:ital,wght@0,400;0,600;1,400&display=swap"
+      />
+    </noscript>
+
+    <!-- Font swap CLS 兜底：给 fallback 字体设 size-adjust，让换字时几何尺寸一致 -->
+    <style>
+      /* 命名一个 fallback face，匹配 Inter 的 x-height/ascent 比例。
+         浏览器在 Inter woff2 还没加载完时用 fallback 渲染，几乎不会发生
+         "字号突变"导致的 layout shift。
+         参数来自 Vercel/Next.js 的 size-adjust 工具表，对 Windows/Mac/iOS
+         默认 sans-serif 都做了均衡。 */
+      @font-face {
+        font-family: 'Inter Fallback';
+        src: local('Arial'), local('Helvetica Neue'), local('Segoe UI'),
+             local('PingFang SC'), local('Microsoft YaHei');
+        size-adjust: 107.4%;
+        ascent-override: 90%;
+        descent-override: 22.43%;
+        line-gap-override: 0%;
+      }
+      @font-face {
+        font-family: 'JetBrains Mono Fallback';
+        src: local('Consolas'), local('Menlo'), local('SFMono-Regular'),
+             local('Courier New');
+        size-adjust: 100%;
+        ascent-override: 90%;
+        descent-override: 22%;
+        line-gap-override: 0%;
+      }
+    </style>
+
+    <title></title>
+    <!-- 防闪烁主题标记 + 异步加载上面的字体 CSS；外链脚本而非内联，CSP 只需 script-src 'self' -->
+    <script src="/theme-init.js"></script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

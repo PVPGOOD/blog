@@ -1,0 +1,12 @@
+# 本地内容审查词库（LocalWordFilter）
+#
+# 每行一条：
+#   block:词语    命中后直接拒绝（HTTP 422）
+#   review:词语   放行但进入人工审核（评论变为待审）
+#
+# 匹配时忽略大小写，并会在去掉空格和标点后的文本上再匹配一次，防止用分隔符规避。
+# 也可以在配置 Moderation:BlockWords / Moderation:ReviewWords 中直接写词语。
+#
+# 示例（去掉行首 # 生效）：
+# block:代开发票
+# review:加微信

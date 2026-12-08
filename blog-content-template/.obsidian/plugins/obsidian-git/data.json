@@ -1,0 +1,13 @@
+{
+  "commitMessage": "content: {{date}}",
+  "autoCommitMessage": "content: 自动保存 {{date}}",
+  "differentIntervalCommitAndPush": true,
+  "autoSaveInterval": 10,
+  "autoPushInterval": 0,
+  "autoPullInterval": 0,
+  "autoPullOnBoot": true,
+  "pullBeforePush": true,
+  "disablePush": false,
+  "syncMethod": "merge",
+  "showStatusBar": true
+}

@@ -1,0 +1,9 @@
+{
+  "name": "blog-obsidian",
+  "version": "1.4.1",
+  "private": true,
+  "description": "Obsidian plugin for Blog content repositories: create, check, publish and organize posts.",
+  "scripts": {
+    "test": "node test/run.js"
+  }
+}

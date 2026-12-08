@@ -1,0 +1,91 @@
+# 文章总览（Obsidian Bases）：打开这个文件即可按状态、分类查看和查找全部文章。
+# 表头可以点击排序；在界面上调整过的视图会自动保存回这个文件。
+filters:
+  and:
+    - file.inFolder("posts")
+    - 'file.ext == "md"'
+    - '!file.inFolder("posts/assets")'
+    - '!file.path.contains("/_")'
+formulas:
+  status: 'if(note.draft == true || file.inFolder("posts/drafts"), "📝 草稿", if(note.date && date(note.date) > now(), "⏰ 定时", "🌐 已发布"))'
+properties:
+  note.title:
+    displayName: 标题
+  formula.status:
+    displayName: 状态
+  note.category:
+    displayName: 分类
+  note.tags:
+    displayName: 标签
+  note.date:
+    displayName: 发布时间
+  note.lastmod:
+    displayName: 最后修改
+  file.folder:
+    displayName: 文件夹
+views:
+  - type: table
+    name: 全部文章
+    order:
+      - note.title
+      - formula.status
+      - note.category
+      - note.tags
+      - note.date
+      - note.lastmod
+      - file.folder
+    sort:
+      - property: note.date
+        direction: DESC
+  - type: table
+    name: 草稿
+    filters:
+      and:
+        - 'formula.status == "📝 草稿"'
+    order:
+      - note.title
+      - note.category
+      - note.tags
+      - file.mtime
+    sort:
+      - property: file.mtime
+        direction: DESC
+  - type: table
+    name: 已发布
+    filters:
+      and:
+        - 'formula.status == "🌐 已发布"'
+    order:
+      - note.title
+      - note.category
+      - note.tags
+      - note.date
+      - note.lastmod
+    sort:
+      - property: note.date
+        direction: DESC
+  - type: table
+    name: 定时
+    filters:
+      and:
+        - 'formula.status == "⏰ 定时"'
+    order:
+      - note.title
+      - note.category
+      - note.date
+    sort:
+      - property: note.date
+        direction: ASC
+  - type: table
+    name: 按分类
+    groupBy:
+      property: note.category
+      direction: ASC
+    order:
+      - note.title
+      - formula.status
+      - note.tags
+      - note.date
+    sort:
+      - property: note.date
+        direction: DESC

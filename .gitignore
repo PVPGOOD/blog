@@ -1,0 +1,9 @@
+/node_modules/
+/.serena/
+/.idea/*
+!/.idea/.idea.Blog/
+/.idea/.idea.Blog/*
+!/.idea/.idea.Blog/.idea/
+/.idea/.idea.Blog/.idea/*
+!/.idea/.idea.Blog/.idea/indexLayout.xml
+*.DotSettings.user

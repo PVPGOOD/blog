@@ -1,0 +1,27 @@
+# 管理后台部署栈（内网）。ci/deploy-local.ps1 会把本文件复制为部署目录下的 docker-compose.yml。
+#
+#   浏览器 ──► http://<部署机内网 IP>:31081 ──► Caddy ──┬─ 静态页面
+#                                                      └─ /api/* ──► blog-api:8080（后端栈的 Docker 网络）
+#
+# 依赖后端栈先部署：加入其网络 blog_default（后端 compose.deploy.yaml 的 name: blog）。
+name: blog-dashboard
+
+services:
+  dashboard:
+    image: ${DASHBOARD_IMAGE:-blog-dashboard:latest}
+    container_name: blog-dashboard
+    restart: unless-stopped
+    environment:
+      API_UPSTREAM: ${API_UPSTREAM:-blog-api:8080}
+      # 与后端 .env 的 ADMIN_GATEWAY_KEY 相同；由 ci/deploy-local.ps1 从后端部署目录的 .env 读取后传入
+      ADMIN_GATEWAY_KEY: ${ADMIN_GATEWAY_KEY:?ADMIN_GATEWAY_KEY is required}
+    ports:
+      # 内网访问端口；如只想本机访问改成 127.0.0.1:31081:80
+      - "${DASHBOARD_PORT:-31081}:80"
+    networks:
+      - backend
+
+networks:
+  backend:
+    external: true
+    name: ${BACKEND_NETWORK:-blog_default}

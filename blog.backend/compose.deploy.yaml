@@ -1,0 +1,93 @@
+# 博客后端部署栈（PostgreSQL + Blog.Api）。前台部署到 Cloudflare Pages；
+# 管理后台（blog-dashboard 仓库）是另一个栈，加入本栈的网络 blog_default（由下面的 name: blog 决定，不要改）。
+#
+# 镜像由 CI 在发布 tag 时推送（见 .woodpecker/）。部署目录里放：
+#   docker-compose.yml  ← 本文件
+#   .env                ← 按 .env.example 填写
+#
+#   docker compose pull && docker compose up -d
+#   docker compose run --rm api create-admin --email you@example.com --password '...'
+#
+# API 端口给反向代理 / Cloudflare Tunnel 转发到 v1.pvpgood.com。
+name: blog
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: blog-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-blog}
+      POSTGRES_USER: ${POSTGRES_USER:-blog}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    # 只绑本机回环，需要远程连接时再改
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-55432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-blog} -d ${POSTGRES_DB:-blog}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "5"
+
+  api:
+    image: ${ZOT_REGISTRY:?set ZOT_REGISTRY}/blog/blog-api:${BACKEND_TAG:-latest}
+    container_name: blog-api
+    restart: unless-stopped
+    pull_policy: always
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${API_PORT:-31080}:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      # 版本号 / commit / 构建时间已在镜像环境变量里（APP_VERSION、GIT_COMMIT、BUILD_TIME），这里不要覆盖
+      ConnectionStrings__Blog: Host=postgres;Port=5432;Database=${POSTGRES_DB:-blog};Username=${POSTGRES_USER:-blog};Password=${POSTGRES_PASSWORD}
+      # 反代 / 隧道经 Docker 网关进入容器，信任该网段才能拿到真实访客 IP
+      ForwardedHeaders__KnownNetworks__0: ${TRUSTED_PROXY_CIDR:-172.16.0.0/12}
+      Site__SiteUrl: ${SITE_URL:-https://blog.pvpgood.com}
+      # 只允许正式前台与后台携带 Cookie 调用，不要放开为 *
+      Cors__Origins__0: ${SITE_URL:-https://blog.pvpgood.com}
+      # 内网网关密钥：管理后台容器（Caddy）反代时注入 X-Admin-Gateway。未设置或少于 32 字符时后台接口全部关闭，
+      # 公网（v1.pvpgood.com）请求后台接口一律 404。blog-dashboard 的部署脚本从本目录 .env 读取同一个值
+      AdminGateway__Key: ${ADMIN_GATEWAY_KEY:-}
+      Cors__Origins__1: ${DASHBOARD_URL:-https://dash.pvpgood.com}
+      Auth__AllowedReturnUrls__0: ${DASHBOARD_URL:-https://dash.pvpgood.com}
+      Storage__Endpoint: ${STORAGE_ENDPOINT:-}
+      Storage__Bucket: ${STORAGE_BUCKET:-}
+      Storage__AccessKey: ${STORAGE_ACCESS_KEY:-}
+      Storage__SecretKey: ${STORAGE_SECRET_KEY:-}
+      Storage__PublicBaseUrl: ${STORAGE_PUBLIC_BASE_URL:-}
+      HumanCheck__Provider: ${HUMAN_CHECK_PROVIDER:-none}
+      HumanCheck__SiteKey: ${HUMAN_CHECK_SITE_KEY:-}
+      HumanCheck__SecretKey: ${HUMAN_CHECK_SECRET_KEY:-}
+    volumes:
+      # DataProtection 密钥：重建容器后外部登录状态与加密 Cookie 仍可解密
+      - apikeys:/data/keys
+    healthcheck:
+      # 基础镜像自带 bash，不额外安装 curl：直接用 /dev/tcp 请求健康检查接口
+      test:
+        - CMD
+        - bash
+        - -c
+        - 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf "GET /api/health HTTP/1.0\r\n\r\n" >&3 && head -n1 <&3 | grep -q " 200 "'
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "5"
+
+volumes:
+  pgdata:
+  apikeys:

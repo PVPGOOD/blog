@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <PackageReference Include="YamlDotNet" />
+  </ItemGroup>
+
+  <!-- 保持 template/<相对路径> 资源名，供内容仓库初始化与补充模板使用。 -->
+  <PropertyGroup>
+    <ContentTemplateRoot>$(MSBuildThisFileDirectory)../../../../../blog-content-template</ContentTemplateRoot>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="$(ContentTemplateRoot)/**/*"
+                      Exclude="$(ContentTemplateRoot)/.git;$(ContentTemplateRoot)/.git/**;$(ContentTemplateRoot)/.gitattributes;$(ContentTemplateRoot)/.gitea/**;$(ContentTemplateRoot)/scripts/**;$(ContentTemplateRoot)/TEMPLATE.md;$(ContentTemplateRoot)/CHANGELOG.md"
+                      LogicalName="template/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <Target Name="CheckContentTemplate" BeforeTargets="PrepareForBuild" Condition="!Exists('$(ContentTemplateRoot)/template.json')">
+    <Error Text="缺少工作区根目录下的 blog-content-template/template.json，请检出完整的 monorepo。" />
+  </Target>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Blog.Modules.Content.Contracts\Blog.Modules.Content.Contracts.csproj" />
+    <ProjectReference Include="..\..\Site\Blog.Modules.Site.Contracts\Blog.Modules.Site.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\Blog.BuildingBlocks\Blog.BuildingBlocks.csproj" />
+  </ItemGroup>
+
+</Project>

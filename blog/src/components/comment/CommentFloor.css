@@ -1,0 +1,816 @@
+/* ============================================================
+ * 评论楼层卡片：参考 Discourse / GitHub 风格
+ *   - 整楼一张深色卡片，楼主 + 楼中楼都在卡片内
+ *   - 楼中楼缩进对齐到"楼主内容"左侧（即头像宽度处）
+ *   - 行动栏：圆角 pill 投票 + 图标按钮 + 右侧回复数
+ *   - 作者徽章用 accent 蓝色
+ * ============================================================ */
+
+.floor-card {
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1rem 1.1rem 0.9rem;
+  margin-bottom: 0.9rem;
+  font-family: var(--font-display);
+  transition: border-color var(--transition);
+}
+.floor-card:hover { border-color: var(--border-strong); }
+
+/* ============== 楼主与楼中楼共用：行结构 ============== */
+.thread-root,
+.reply {
+  display: flex;
+  flex-direction: column;
+}
+
+/* row-top：头像 + 元信息 + 右侧操作 */
+.row-top {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 0.45rem;
+}
+
+/* indent-1：让"内容 / 行动栏 / 表单"的左缘与头像右缘对齐
+   头像 36px + gap 0.6rem ≈ 2.85rem */
+.indent-1 {
+  padding-left: calc(36px + 0.6rem);
+}
+
+/* ============== 头像 ============== */
+.avatar {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: var(--on-accent);
+  user-select: none;
+  letter-spacing: -0.02em;
+}
+.avatar.small {
+  width: 28px;
+  height: 28px;
+  font-size: 0.78rem;
+}
+
+/* ============== 头部元信息（昵称 / 时间 / 徽章） ============== */
+.head-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  font-size: 0.82rem;
+  color: var(--text-soft);
+}
+.author {
+  color: var(--text);
+  font-weight: 700;
+  font-size: 0.92rem;
+}
+.time {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-color: var(--accent-soft);
+  text-underline-offset: 3px;
+  font-size: 0.78rem;
+  cursor: default;
+}
+.website {
+  color: var(--text-soft);
+  font-size: 0.78rem;
+}
+.website:hover { color: var(--accent); }
+.reply-target {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  color: var(--text-soft);
+  font-size: 0.78rem;
+}
+
+/* 角色徽章：作者 / 沙发 / 板凳 / 地板 */
+.role-pill {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  padding: 0.05rem 0.5rem;
+  border-radius: 4px;
+  background: var(--info-soft);
+  color: var(--info);
+  border: 1px solid var(--info);
+  line-height: 1.5;
+}
+.role-pill.subtle {
+  background: var(--bg-soft);
+  color: var(--text-soft);
+  border-color: var(--border);
+}
+
+/* 头部右侧动作（删除按钮） */
+.head-act {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  color: var(--text-soft);
+  cursor: pointer;
+  transition: all var(--transition);
+}
+.head-act:hover {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+
+/* ============== 正文 ============== */
+.content {
+  font-size: 0.92rem;
+  line-height: 1.75;
+  color: var(--text);
+  word-break: break-word;
+}
+.content :deep(p) { margin: 0.4rem 0; }
+.content :deep(p:first-child) { margin-top: 0; }
+.content :deep(p:last-child) { margin-bottom: 0; }
+.content :deep(strong) { color: var(--text); font-weight: 700; }
+.content :deep(em) { color: var(--text); font-style: italic; }
+.content :deep(h1),
+.content :deep(h2),
+.content :deep(h3),
+.content :deep(h4) {
+  margin: 0.7rem 0 0.35rem;
+  font-family: var(--font-display);
+  font-weight: 700;
+  color: var(--text);
+  border: none;
+  padding: 0;
+}
+.content :deep(h1) { font-size: 1.05rem; }
+.content :deep(h2) { font-size: 1rem; }
+.content :deep(h3) { font-size: 0.95rem; }
+.content :deep(h4) { font-size: 0.9rem; }
+
+.content :deep(ul),
+.content :deep(ol) {
+  padding-left: 1.4rem;
+  margin: 0.4rem 0;
+}
+.content :deep(li) {
+  margin: 0.18rem 0;
+  line-height: 1.7;
+}
+.content :deep(li::marker) { color: var(--accent); }
+
+.content :deep(blockquote) {
+  margin: 0.5rem 0;
+  padding: 0.4rem 0.85rem;
+  border-left: 3px solid var(--accent);
+  background: var(--accent-soft);
+  border-radius: 0 4px 4px 0;
+  color: var(--text-muted);
+  font-style: italic;
+}
+.content :deep(blockquote p) { margin: 0; color: inherit; }
+
+.content :deep(code) {
+  font-family: var(--font-code);
+  font-size: 0.86em;
+  background: var(--code-bg);
+  padding: 0.05em 0.4em;
+  border-radius: 3px;
+  border: 1px solid var(--border);
+  color: var(--accent);
+}
+.content :deep(pre) {
+  margin: 0.55rem 0;
+  padding: 0.65rem 0.85rem;
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow-x: auto;
+  font-family: var(--font-code);
+  font-size: 0.82rem;
+  line-height: 1.6;
+}
+.content :deep(pre code) {
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: var(--text);
+  font-size: inherit;
+}
+
+.content :deep(a) {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-color: var(--accent-soft);
+  text-underline-offset: 2px;
+}
+.content :deep(a:hover) {
+  text-decoration-color: var(--accent);
+}
+
+.content :deep(img) {
+  max-width: 100%;
+  border-radius: 4px;
+  margin: 0.4rem 0;
+}
+.content :deep(hr) {
+  border: none;
+  border-top: 1px dashed var(--border);
+  margin: 0.85rem 0;
+}
+.content :deep(table) {
+  border-collapse: collapse;
+  margin: 0.5rem 0;
+  font-size: 0.85rem;
+}
+.content :deep(th),
+.content :deep(td) {
+  border: 1px solid var(--border);
+  padding: 0.3rem 0.55rem;
+  text-align: left;
+}
+.content :deep(th) {
+  background: var(--bg-soft);
+  font-weight: 700;
+}
+
+/* ============== 行动栏 ============== */
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.55rem;
+}
+.bar-spacer { flex: 1; }
+
+/* 主投票按钮（pill 含数字） */
+.vote-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.7rem;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: all var(--transition);
+}
+.vote-pill:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.vote-pill.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.vote-pill .num { font-weight: 600; }
+
+/* 次要图标按钮（踩 / 回复 / 表情） */
+.icon-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  color: var(--text-soft);
+  cursor: pointer;
+  transition: all var(--transition);
+}
+.icon-pill:hover {
+  background: var(--bg-soft);
+  color: var(--text);
+}
+.icon-pill.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.icon-pill .num {
+  font-family: var(--font-display);
+  font-size: 0.74rem;
+  font-variant-numeric: tabular-nums;
+  margin-left: -0.1rem;
+  color: inherit;
+}
+.icon-pill:has(.num) {
+  width: auto;
+  padding: 0 0.55rem;
+  border-radius: 999px;
+}
+
+/* 右侧"N 条回复"按钮 */
+.reply-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.3rem 0.7rem 0.3rem 0.45rem;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  color: var(--text-soft);
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: all var(--transition);
+}
+.reply-count:hover {
+  background: var(--bg-soft);
+  color: var(--accent);
+}
+.caret { transition: transform 200ms ease; }
+.caret.open { transform: rotate(90deg); }
+
+/* ============== 回复块（楼中楼） ============== */
+.replies-block {
+  margin-top: 0.85rem;
+  padding-top: 0.85rem;
+  /* 缩进对齐到楼主内容的左缘（即头像宽度） */
+  padding-left: calc(36px + 0.6rem);
+  border-top: 1px dashed var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  position: relative;
+}
+
+/* 左侧虚线主干：从顶部分隔线一直延伸到最后一条回复底部 */
+.replies-block::before {
+  content: '';
+  position: absolute;
+  /* 让主干竖在头像中心：padding-left + avatar.small/2 */
+  left: calc(36px + 0.6rem + 14px);
+  top: 0.85rem;
+  bottom: 0.85rem;
+  width: 0;
+  border-left: 1.5px dashed var(--border-strong);
+  pointer-events: none;
+}
+
+.reply {
+  position: relative;
+}
+
+/* L 形连接器：从主干水平连到头像左缘 */
+.reply::before {
+  content: '';
+  position: absolute;
+  left: 14px;            /* 与主干同一 x 位置（相对自己 padding 之前） */
+  top: 16px;             /* 头像中线 (28/2 + 微调) */
+  width: 0.5rem;
+  height: 0;
+  border-top: 1.5px dashed var(--border-strong);
+  pointer-events: none;
+}
+
+/* 嵌套回复（回复别人的回复）→ 再向右缩进，形成层级感 */
+.reply.is-nested {
+  margin-left: 1.6rem;
+}
+.reply.is-nested::before {
+  /* 嵌套时连接器从外层主干处再延一段 */
+  left: -1.6rem;
+  width: calc(1.6rem + 0.5rem);
+}
+
+/* ============== 引用气泡：单行轻量样式 ============== */
+.quote-card {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin: 0 0 0.55rem;
+  padding: 0.3rem 0.7rem 0.3rem 0.55rem;
+  /* 左侧 accent 竖条充当引用标识，比独立 .quote-bar 元素更精简 */
+  border-left: 2px solid var(--accent);
+  background: var(--bg-soft);
+  border-radius: 0 6px 6px 0;
+  text-decoration: none;
+  color: var(--text-soft);
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  line-height: 1.5;
+  max-width: 100%;
+  transition: all var(--transition);
+}
+.quote-card:hover {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+.quote-icon {
+  flex-shrink: 0;
+  color: var(--accent);
+  opacity: 0.7;
+}
+.quote-prefix {
+  flex-shrink: 0;
+  color: var(--text-soft);
+}
+.quote-author {
+  flex-shrink: 0;
+  color: var(--accent);
+  font-weight: 600;
+}
+.quote-colon {
+  flex-shrink: 0;
+  color: var(--text-soft);
+  margin: 0 -0.1rem 0 -0.05rem;
+}
+.quote-text {
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.quote-card:hover .quote-text { color: var(--text); }
+
+/* 嵌套回复的内容缩进对齐到自己头像右缘 */
+.reply .indent-1 {
+  padding-left: calc(28px + 0.5rem);
+}
+
+/* ============== 表单 ============== */
+.reply-form-wrap {
+  margin-top: 0.55rem;
+}
+.reply-form-wrap.nested { margin-top: 0.45rem; }
+
+/* ============== 过渡 ============== */
+.slide-enter-active,
+.slide-leave-active {
+  transition: opacity 200ms ease, max-height 280ms ease;
+  overflow: hidden;
+}
+.slide-enter-from,
+.slide-leave-to {
+  opacity: 0;
+  max-height: 0;
+}
+.slide-enter-to,
+.slide-leave-from {
+  opacity: 1;
+  max-height: 800px;
+}
+
+.fade-enter-active,
+.fade-leave-active { transition: opacity 220ms ease; }
+.fade-enter-from,
+.fade-leave-to { opacity: 0; }
+
+/* ============== 墓碑（已删除占位） ============== */
+.reply.is-tombstone {
+  margin-left: 0;
+}
+.reply.is-tombstone::before { display: none; }
+.tombstone {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.85rem;
+  border: 1px dashed var(--border-strong);
+  border-radius: 6px;
+  background: var(--bg-soft);
+  color: var(--text-soft);
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-style: italic;
+}
+.tombstone-floor {
+  margin: 0.2rem 0;
+}
+.is-tombstone-card {
+  background: var(--bg-soft);
+  border-style: dashed;
+}
+
+/* ============== 跳转闪烁高亮 ============== */
+@keyframes flash-highlight {
+  0%   { background-color: var(--accent-soft); border-color: var(--accent); }
+  25%  { background-color: transparent;        border-color: var(--border); }
+  50%  { background-color: var(--accent-soft); border-color: var(--accent); }
+  100% { background-color: transparent;        border-color: var(--border); }
+}
+.floor-card.flash {
+  /* 关掉过渡：让动画 100% 那一帧立刻接管 */
+  transition: none;
+  animation: flash-highlight 1.4s ease-in-out;
+}
+@keyframes flash-highlight-outline {
+  0%   { background-color: var(--accent-soft); outline-color: var(--accent); }
+  25%  { background-color: transparent;        outline-color: transparent; }
+  50%  { background-color: var(--accent-soft); outline-color: var(--accent); }
+  100% { background-color: transparent;        outline-color: transparent; }
+}
+.reply.flash {
+  border-radius: 6px;
+  outline: 1px solid transparent;
+  transition: none;
+  animation: flash-highlight-outline 1.4s ease-in-out;
+}
+
+/* ============== 悬浮预览浮层 ============== */
+.floating-tip {
+  position: fixed;
+  z-index: 1000;
+  width: min(480px, calc(100vw - 24px));
+  max-height: min(60vh, 420px);
+  overflow-y: auto;
+  padding: 0.65rem 0.85rem 0.55rem;
+  background: var(--bg-elev);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.18),
+    0 2px 6px rgba(0, 0, 0, 0.08);
+  font-family: var(--font-display);
+  font-size: 0.84rem;
+  line-height: 1.6;
+  color: var(--text);
+  pointer-events: auto;
+}
+.tip-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding-bottom: 0.45rem;
+  margin-bottom: 0.5rem;
+  border-bottom: 1px dashed var(--border);
+  color: var(--text-soft);
+  font-size: 0.78rem;
+}
+.tip-avatar {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 0.78rem;
+  color: var(--on-accent);
+  letter-spacing: -0.02em;
+  user-select: none;
+}
+.tip-head-meta {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.tip-prefix {
+  flex-shrink: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-soft);
+  font-size: 0.7rem;
+}
+.tip-author {
+  color: var(--text);
+  font-weight: 700;
+  font-size: 0.86rem;
+}
+.tip-role {
+  font-size: 0.65rem;
+  padding: 0.05rem 0.4rem;
+}
+.tip-body {
+  font-size: 0.86rem;
+  line-height: 1.7;
+  color: var(--text);
+  word-break: break-word;
+}
+.tip-body :deep(p) { margin: 0.3rem 0; }
+.tip-body :deep(p:first-child) { margin-top: 0; }
+.tip-body :deep(p:last-child) { margin-bottom: 0; }
+.tip-body :deep(strong) { color: var(--text); font-weight: 700; }
+.tip-body :deep(em) { font-style: italic; }
+.tip-body :deep(h1),
+.tip-body :deep(h2),
+.tip-body :deep(h3),
+.tip-body :deep(h4) {
+  margin: 0.5rem 0 0.3rem;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--text);
+}
+.tip-body :deep(blockquote) {
+  margin: 0.3rem 0;
+  padding: 0.3rem 0.6rem;
+  border-left: 2px solid var(--accent);
+  background: var(--accent-soft);
+  font-style: italic;
+  color: var(--text-muted);
+}
+.tip-body :deep(blockquote p) { margin: 0; color: inherit; }
+.tip-body :deep(code) {
+  font-family: var(--font-code);
+  font-size: 0.86em;
+  background: var(--code-bg);
+  padding: 0.05em 0.3em;
+  border-radius: 3px;
+  border: 1px solid var(--border);
+  color: var(--accent);
+}
+.tip-body :deep(pre) {
+  margin: 0.4rem 0;
+  padding: 0.55rem 0.75rem;
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  overflow-x: auto;
+  font-family: var(--font-code);
+  font-size: 0.78rem;
+  line-height: 1.55;
+}
+.tip-body :deep(pre code) {
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: var(--text);
+  font-size: inherit;
+}
+.tip-body :deep(a) {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-color: var(--accent-soft);
+}
+.tip-body :deep(ul),
+.tip-body :deep(ol) {
+  padding-left: 1.2rem;
+  margin: 0.3rem 0;
+}
+.tip-body :deep(li) { margin: 0.1rem 0; }
+.tip-body :deep(li::marker) { color: var(--accent); }
+.tip-body :deep(img) {
+  max-width: 100%;
+  border-radius: 4px;
+}
+.tip-body :deep(hr) {
+  border: none;
+  border-top: 1px dashed var(--border);
+  margin: 0.5rem 0;
+}
+.tip-body.tombstoned {
+  color: var(--text-soft);
+  font-style: italic;
+}
+.tip-foot {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-top: 0.5rem;
+  padding-top: 0.35rem;
+  border-top: 1px dashed var(--border);
+  color: var(--text-soft);
+  font-size: 0.74rem;
+}
+
+.tip-enter-active {
+  transition: opacity 140ms ease, transform 140ms ease;
+}
+.tip-leave-active {
+  /* 离开时立即消失，避免在 leave 过渡中又被 hover 触发产生闪烁 */
+  transition: none;
+}
+.tip-enter-from {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+.tip-leave-to {
+  opacity: 0;
+}
+
+/* 移动端：缩进略减，icon-pill 36 → 32 已经够小 */
+@media (max-width: 600px) {
+  .floor-card { padding: 0.85rem 0.95rem 0.7rem; border-radius: 10px; }
+  .indent-1 { padding-left: calc(32px + 0.5rem); }
+  .reply .indent-1 { padding-left: calc(24px + 0.4rem); }
+  .replies-block { padding-left: calc(32px + 0.5rem); }
+  .avatar { width: 32px; height: 32px; font-size: 0.85rem; }
+  .avatar.small { width: 24px; height: 24px; font-size: 0.72rem; }
+}
+
+/* 简约讨论流：评论作为文章正文的延续。 */
+.floor-card {
+  margin: 0;
+  padding: 1.35rem 0;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+}
+.floor-card:hover { border-color: var(--border); }
+
+.row-top { gap: 0.7rem; margin-bottom: 0.55rem; }
+.avatar { width: 32px; height: 32px; font-size: 0.82rem; }
+.avatar.small { width: 24px; height: 24px; font-size: 0.68rem; }
+.indent-1 { padding-left: calc(32px + 0.7rem); }
+.reply .indent-1 { padding-left: calc(24px + 0.7rem); }
+
+.head-meta { gap: 0.4rem; }
+.author { font-size: 0.86rem; font-weight: 600; }
+.time { color: var(--text-soft); text-decoration: none; font-size: 0.72rem; }
+.role-pill,
+.role-pill.subtle {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-soft);
+  font-size: 0.66rem;
+}
+.role-pill:not(.subtle) { color: var(--accent); }
+
+.head-act { width: 24px; height: 24px; opacity: 0.4; }
+.floor-card:hover .head-act,
+.reply:hover .head-act { opacity: 1; }
+
+.content { font-size: 0.94rem; line-height: 1.8; }
+.bar { gap: 0.15rem; margin-top: 0.6rem; }
+.vote-pill,
+.icon-pill,
+.reply-count {
+  min-height: 28px;
+  padding: 0 0.45rem;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-soft);
+  font-size: 0.72rem;
+}
+.icon-pill { width: 28px; height: 28px; }
+.vote-pill:hover,
+.icon-pill:hover,
+.reply-count:hover {
+  border: 0;
+  background: var(--bg-soft);
+  color: var(--text);
+}
+.vote-pill.active,
+.icon-pill.active {
+  border: 0;
+  background: var(--bg-soft);
+  color: var(--accent);
+}
+
+.replies-block {
+  margin: 0.9rem 0 0 calc(32px + 0.7rem);
+  padding: 0 0 0 1.1rem;
+  border-top: 0;
+  border-left: 1px solid var(--border);
+  gap: 1.1rem;
+}
+.replies-block::before,
+.reply::before { display: none; }
+.reply.is-nested { margin-left: 1rem; }
+
+.quote-card {
+  margin-bottom: 0.45rem;
+  padding: 0.2rem 0 0.2rem 0.65rem;
+  border-left: 1px solid var(--border-strong);
+  border-radius: 0;
+  background: transparent;
+  font-size: 0.72rem;
+}
+.quote-card:hover { background: transparent; color: var(--text); }
+.reply-form-wrap { margin-top: 0.75rem; }
+
+@media (max-width: 600px) {
+  .floor-card { padding: 1.15rem 0; border-radius: 0; }
+  .indent-1,
+  .reply .indent-1 { padding-left: 0; }
+  .replies-block {
+    margin-left: 0;
+    padding-left: 0.85rem;
+  }
+}
+
+/* 待审核：仅作者本人可见 */
+.pending-pill {
+  background: var(--accent-soft);
+  color: #b45309;
+}

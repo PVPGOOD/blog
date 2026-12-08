@@ -1,0 +1,96 @@
+/* ============== highlight.js 主题（基于 CSS 变量，自动跟随深浅） ============== */
+
+:root,
+:root[data-theme='light'] {
+  --hl-comment: #5f6368;
+  --hl-keyword: #8430ce;       /* 关键字 */
+  --hl-built_in: #8430ce;
+  --hl-string: #188038;
+  --hl-number: #b06000;
+  --hl-literal: #b06000;
+  --hl-title: #0b57d0;         /* 函数名/类名 */
+  --hl-attr: #007b83;
+  --hl-tag: #c5221f;
+  --hl-name: #c5221f;
+  --hl-symbol: #b06000;
+  --hl-meta: #5f6368;
+  --hl-variable: #0b57d0;
+  --hl-type: #b06000;
+  --hl-section: #0b57d0;
+  --hl-bullet: #0b57d0;
+  --hl-quote: #188038;
+  --hl-deletion: #c5221f;
+  --hl-addition: #188038;
+  --hl-emphasis: italic;
+}
+
+:root[data-theme='dark'] {
+  --hl-comment: #9aa0a6;
+  --hl-keyword: #d7aefb;
+  --hl-built_in: #d7aefb;
+  --hl-string: #81c995;
+  --hl-number: #fdd663;
+  --hl-literal: #fdd663;
+  --hl-title: #a8c7fa;
+  --hl-attr: #78d9ec;
+  --hl-tag: #f28b82;
+  --hl-name: #f28b82;
+  --hl-symbol: #fcad70;
+  --hl-meta: #9aa0a6;
+  --hl-variable: #a8c7fa;
+  --hl-type: #fcad70;
+  --hl-section: #a8c7fa;
+  --hl-bullet: #a8c7fa;
+  --hl-quote: #81c995;
+  --hl-deletion: #f28b82;
+  --hl-addition: #81c995;
+}
+
+.hljs {
+  display: block;
+  overflow-x: auto;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-code);
+}
+
+.hljs-comment,
+.hljs-quote { color: var(--hl-comment); font-style: italic; }
+
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-subst { color: var(--hl-keyword); font-weight: 600; }
+
+.hljs-built_in,
+.hljs-class .hljs-title { color: var(--hl-built_in); }
+
+.hljs-string,
+.hljs-doctag { color: var(--hl-string); }
+
+.hljs-number,
+.hljs-literal { color: var(--hl-number); }
+
+.hljs-title,
+.hljs-section,
+.hljs-selector-id { color: var(--hl-title); font-weight: 600; }
+
+.hljs-attr,
+.hljs-attribute { color: var(--hl-attr); }
+
+.hljs-tag,
+.hljs-name { color: var(--hl-name); }
+
+.hljs-variable,
+.hljs-template-variable { color: var(--hl-variable); }
+
+.hljs-symbol,
+.hljs-bullet { color: var(--hl-symbol); }
+
+.hljs-type,
+.hljs-meta { color: var(--hl-meta); }
+
+.hljs-deletion { color: var(--hl-deletion); }
+.hljs-addition { color: var(--hl-addition); }
+
+.hljs-emphasis { font-style: italic; }
+.hljs-strong { font-weight: 700; }

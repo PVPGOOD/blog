@@ -1,0 +1,57 @@
+# 管理后台（内网）：静态页面 + /api/* 反代到后端。
+#   API_UPSTREAM       后端地址，默认 blog-api:8080（与后端栈同一 Docker 网络，见 compose.deploy.yaml）
+#   ADMIN_GATEWAY_KEY  内网网关密钥，反代时写入 X-Admin-Gateway（覆盖客户端自带的同名头）。
+#                      后端只接受带正确密钥的后台请求；公网直连后端时后台接口一律 404
+{
+	admin off
+	auto_https off
+}
+
+:80 {
+	encode zstd gzip
+
+	# 安全头：
+	#   CSP        脚本、接口只允许本站；外站图片（友链头像、文章配图）放行 https
+	#   no-referrer  加载外站图片 / 打开外链时不暴露后台的内网地址
+	#   禁止被嵌入 iframe（点击劫持）
+	header {
+		X-Robots-Tag "noindex, nofollow"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: http: data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		Referrer-Policy "no-referrer"
+		X-Frame-Options "DENY"
+		X-Content-Type-Options "nosniff"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+	}
+
+	# 同源转发：浏览器只访问本站，会话 Cookie 落在后台地址上；
+	# Caddy 会带上 X-Forwarded-For，后端信任 Docker 网段，因此能看到真实内网客户端 IP
+	handle /api/* {
+		reverse_proxy {$API_UPSTREAM:blog-api:8080} {
+			header_up X-Admin-Gateway {env.ADMIN_GATEWAY_KEY}
+		}
+	}
+
+	# 内容仓库图片：文章预览中的 /media/{sha256}.{ext}，转到后端图片接口。
+	# 带网关头：草稿、已撤回文章的图片对公网是 404，后台预览仍能看到
+	handle /media/* {
+		rewrite * /api/content{uri}
+		reverse_proxy {$API_UPSTREAM:blog-api:8080} {
+			header_up X-Admin-Gateway {env.ADMIN_GATEWAY_KEY}
+		}
+	}
+
+	# 带哈希的构建产物：长期缓存；不存在时直接 404（不能回退 index.html，否则 HTML 会被当 JS/CSS 长期缓存）
+	handle /assets/* {
+		root * /srv
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	# 页面与前端路由：回退 index.html，且不缓存，部署后立即拿到新的资源地址
+	handle {
+		root * /srv
+		header Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}
