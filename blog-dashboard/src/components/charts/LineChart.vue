@@ -1,15 +1,12 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { formatNumber, niceTicks, shortDay } from './chartScale'
 
-/**
- * 折线图（同一量纲的少量序列，例如浏览量 / 访客）。
- * 2px 线、淡网格、单一 Y 轴；悬停显示十字线与当天所有序列的数值。
- */
 export interface LineSeries {
   name: string
   color: string
   values: number[]
+  dashed?: boolean
 }
 
 const props = withDefaults(defineProps<{
@@ -22,13 +19,15 @@ const root = ref<HTMLElement | null>(null)
 const width = ref(640)
 let observer: ResizeObserver | null = null
 onMounted(() => {
-  observer = new ResizeObserver(([entry]) => { width.value = Math.max(280, Math.floor(entry!.contentRect.width)) })
+  observer = new ResizeObserver(([entry]) => {
+    if (entry && entry.contentRect.width > 0) width.value = Math.floor(entry.contentRect.width)
+  })
   if (root.value) observer.observe(root.value)
 })
 onBeforeUnmount(() => observer?.disconnect())
 
-const pad = { top: 12, right: 12, bottom: 26, left: 40 }
-const plotW = computed(() => width.value - pad.left - pad.right)
+const pad = { top: 12, right: 22, bottom: 26, left: 40 }
+const plotW = computed(() => Math.max(1, width.value - pad.left - pad.right))
 const plotH = computed(() => props.height - pad.top - pad.bottom)
 
 const maxValue = computed(() => Math.max(0, ...props.series.flatMap((s) => s.values)))
@@ -40,18 +39,26 @@ const y = (v: number) => pad.top + plotH.value - (v / yMax.value) * plotH.value
 
 const paths = computed(() => props.series.map((s) => ({
   ...s,
-  d: s.values.map((v, i) => `${i === 0 ? 'M' : 'L'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' '),
+  d: s.values.map((value, index) => {
+    const endX = x(index).toFixed(1)
+    const endY = y(value).toFixed(1)
+    if (!index) return `M${endX},${endY}`
+    const middle = ((x(index - 1) + x(index)) / 2).toFixed(1)
+    const startY = y(s.values[index - 1]!).toFixed(1)
+    return `C${middle},${startY} ${middle},${endY} ${endX},${endY}`
+  }).join(' '),
 })))
 
-/** X 轴最多约 7 个日期标签，首尾必显示 */
 const xLabels = computed(() => {
-  const n = props.labels.length
-  if (n === 0) return []
-  const every = Math.max(1, Math.ceil(n / 7))
-  return props.labels.map((l, i) => ({ i, text: shortDay(l) })).filter(({ i }) => i % every === 0 || i === n - 1)
+  const count = Math.min(props.labels.length, 7, Math.max(2, Math.floor(plotW.value / 58) + 1))
+  return Array.from({ length: count }, (_, index) => {
+    const i = Math.round(index * (props.labels.length - 1) / Math.max(1, count - 1))
+    return { i, text: shortDay(props.labels[i]!) }
+  })
 })
 
 const hover = ref<number | null>(null)
+watch(() => props.labels, () => { hover.value = null })
 function onMove(e: PointerEvent) {
   const rect = (e.currentTarget as SVGRectElement).getBoundingClientRect()
   const rel = (e.clientX - rect.left) / rect.width
@@ -69,11 +76,14 @@ const tooltipStyle = computed(() => {
 
 <template>
   <div ref="root" class="line-chart">
-    <ul v-if="series.length > 1" class="legend" aria-hidden="true">
-      <li v-for="s in series" :key="s.name"><span class="swatch" :style="{ background: s.color }" />{{ s.name }}</li>
+    <ul v-if="labels.length && series.length > 1" class="legend" aria-hidden="true">
+      <li v-for="s in series" :key="s.name">
+        <span class="legend-line" :class="{ dashed: s.dashed }" :style="{ color: s.color }" />{{ s.name }}
+      </li>
     </ul>
 
-    <div class="plot">
+    <p v-if="!labels.length" class="empty">暂无访问数据</p>
+    <div v-else class="plot">
       <svg :width="width" :height="height" role="img" :aria-label="series.map((s) => s.name).join('、') + ' 趋势图'">
         <g class="grid">
           <g v-for="t in ticks" :key="t">
@@ -83,7 +93,10 @@ const tooltipStyle = computed(() => {
           <text v-for="l in xLabels" :key="l.i" :x="x(l.i)" :y="height - 6" text-anchor="middle">{{ l.text }}</text>
         </g>
 
-        <path v-for="p in paths" :key="p.name" :d="p.d" class="line" :stroke="p.color" />
+        <template v-for="p in paths" :key="p.name">
+          <circle v-if="p.values.length === 1" :cx="x(0)" :cy="y(p.values[0]!)" r="3" :fill="p.color" />
+          <path v-else :d="p.d" class="line" :stroke="p.color" :stroke-dasharray="p.dashed ? '4 4' : undefined" />
+        </template>
 
         <g v-if="hover !== null">
           <line class="crosshair" :x1="x(hover)" :x2="x(hover)" :y1="pad.top" :y2="pad.top + plotH" />
@@ -91,7 +104,7 @@ const tooltipStyle = computed(() => {
         </g>
 
         <rect :x="pad.left" :y="pad.top" :width="plotW" :height="plotH" fill="transparent"
-          @pointermove="onMove" @pointerleave="hover = null" />
+          @pointerdown="onMove" @pointermove="onMove" @pointerleave="hover = null" @pointercancel="hover = null" />
       </svg>
 
       <div v-if="hover !== null" class="tooltip" :style="tooltipStyle" role="status">
@@ -109,7 +122,8 @@ const tooltipStyle = computed(() => {
 <style scoped>
 .line-chart { width: 100%; min-width: 0; }
 .plot { position: relative; }
-svg { display: block; overflow: visible; }
+svg { display: block; max-width: 100%; overflow: visible; }
+.empty { margin: 0; color: var(--text-soft); font-size: 0.84rem; }
 
 .legend {
   display: flex;
@@ -121,12 +135,14 @@ svg { display: block; overflow: visible; }
   color: var(--text-muted);
 }
 .legend li { display: inline-flex; align-items: center; gap: 0.35rem; }
+.legend-line { width: 12px; border-top: 2px solid currentColor; }
+.legend-line.dashed { border-top-style: dashed; }
 .swatch { width: 10px; height: 3px; border-radius: 2px; display: inline-block; }
 
-.grid line { stroke: var(--chart-grid); stroke-width: 1; }
+.grid line { stroke: var(--border-strong); stroke-width: 1; stroke-dasharray: 2 4; }
 .grid text { fill: var(--text-soft); font-size: 10.5px; font-family: var(--font-code); }
 
-.line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.line { fill: none; stroke-width: 1.65; stroke-linejoin: round; stroke-linecap: round; }
 .crosshair { stroke: var(--border-strong); stroke-width: 1; stroke-dasharray: 3 3; }
 .dot { stroke: var(--bg-elev-strong); stroke-width: 2; }
 
@@ -137,9 +153,8 @@ svg { display: block; overflow: visible; }
   padding: 0.5rem 0.65rem;
   pointer-events: none;
   background: var(--bg-elev-strong);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
   font-size: 0.76rem;
 }
 .tt-title { margin: 0 0 0.3rem; color: var(--text-soft); font-family: var(--font-code); white-space: nowrap; }

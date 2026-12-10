@@ -108,6 +108,7 @@ namespace Blog.Api.Composition;
 [JsonSerializable(typeof(TrackBody))]
 [JsonSerializable(typeof(TrackResult))]
 [JsonSerializable(typeof(AnalyticsOverview))]
+[JsonSerializable(typeof(AnalyticsIpPage))]
 [JsonSerializable(typeof(IReadOnlyList<TimelinePoint>))]
 [JsonSerializable(typeof(IReadOnlyList<TopPost>))]
 [JsonSerializable(typeof(IReadOnlyList<SourceStat>))]
