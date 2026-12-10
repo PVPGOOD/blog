@@ -176,21 +176,28 @@ internal sealed class AnalyticsQueries(SqlDatabase db, IPostLookup posts, TimePr
     public async Task<AnalyticsOverview> OverviewAsync(int days, CancellationToken ct)
     {
         days = Math.Clamp(days, 1, 365);
-        var since = clock.GetUtcNow().AddDays(-days);
+        var now = clock.GetUtcNow();
+        var since = now.AddDays(-days);
+        var ipSince = now.AddDays(-Math.Min(days, VisitDetailsRetentionJob.RetentionDays));
 
         var totals = await db.QueryFirstAsync("""
             SELECT
                 count(*) FILTER (WHERE NOT is_bot)                    AS total,
                 count(*) FILTER (WHERE NOT is_bot AND is_unique)      AS unique_views,
                 count(DISTINCT session_token) FILTER (WHERE NOT is_bot) AS visitors,
-                count(*) FILTER (WHERE is_bot)                        AS bots
+                count(*) FILTER (WHERE is_bot)                        AS bots,
+                count(DISTINCT visit_ip) FILTER (WHERE NOT is_bot AND created_at >= @ip_since) AS unique_ips
             FROM analytics.page_views
             WHERE created_at >= @since
-            """, r => new Totals(r.Long("total"), r.Long("unique_views"), r.Long("visitors"), r.Long("bots")), ct, p => p.Add("since", since));
+            """, r => new Totals(r.Long("total"), r.Long("unique_views"), r.Long("visitors"), r.Long("bots"), r.Long("unique_ips")), ct,
+            p => p.Add("since", since).Add("ip_since", ipSince));
 
         var sources = await CountByAsync("source_type", since, ct);
         var devices = await CountByAsync("device_type", since, ct);
-        return new AnalyticsOverview(days, (int)totals!.Total, (int)totals.Unique, (int)totals.Visitors, (int)totals.Bots, sources, devices);
+        return new AnalyticsOverview(days, (int)totals!.Total, (int)totals.Unique, (int)totals.Visitors, (int)totals.Bots, sources, devices)
+        {
+            UniqueIps = (int)totals.UniqueIps,
+        };
     }
 
     /// <summary>独立浏览按列分组计数；列名只能是代码常量。</summary>
@@ -275,7 +282,7 @@ internal sealed class AnalyticsQueries(SqlDatabase db, IPostLookup posts, TimePr
         var crawls = await db.QueryAsync("""
             SELECT path, count(*) AS hits
             FROM analytics.crawler_hits
-            WHERE created_at >= @since AND path = ANY(@paths)
+            WHERE created_at >= @since AND category <> 'tool' AND path = ANY(@paths)
             GROUP BY path
             """, r => (Path: r.Str("path"), Hits: (int)r.Long("hits")), ct,
             p => p.Add("since", since).Add("paths", paths));
@@ -334,7 +341,7 @@ internal sealed class AnalyticsQueries(SqlDatabase db, IPostLookup posts, TimePr
 
     private DateTimeOffset Since(int days) => clock.GetUtcNow().AddDays(-Math.Clamp(days, 1, 365));
 
-    private sealed record Totals(long Total, long Unique, long Visitors, long Bots);
+    private sealed record Totals(long Total, long Unique, long Visitors, long Bots, long UniqueIps);
 
     private sealed record TopRow(Guid PostId, string? Slug, int Views, int Repeats, int Visitors);
 }

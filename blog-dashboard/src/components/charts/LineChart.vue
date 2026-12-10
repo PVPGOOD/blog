@@ -6,7 +6,6 @@ export interface LineSeries {
   name: string
   color: string
   values: number[]
-  dashed?: boolean
 }
 
 const props = withDefaults(defineProps<{
@@ -78,7 +77,7 @@ const tooltipStyle = computed(() => {
   <div ref="root" class="line-chart">
     <ul v-if="labels.length && series.length > 1" class="legend" aria-hidden="true">
       <li v-for="s in series" :key="s.name">
-        <span class="legend-line" :class="{ dashed: s.dashed }" :style="{ color: s.color }" />{{ s.name }}
+        <span class="legend-line" :style="{ color: s.color }" />{{ s.name }}
       </li>
     </ul>
 
@@ -95,7 +94,7 @@ const tooltipStyle = computed(() => {
 
         <template v-for="p in paths" :key="p.name">
           <circle v-if="p.values.length === 1" :cx="x(0)" :cy="y(p.values[0]!)" r="3" :fill="p.color" />
-          <path v-else :d="p.d" class="line" :stroke="p.color" :stroke-dasharray="p.dashed ? '4 4' : undefined" />
+          <path v-else :d="p.d" class="line" :stroke="p.color" />
         </template>
 
         <g v-if="hover !== null">
@@ -136,7 +135,6 @@ svg { display: block; max-width: 100%; overflow: visible; }
 }
 .legend li { display: inline-flex; align-items: center; gap: 0.35rem; }
 .legend-line { width: 12px; border-top: 2px solid currentColor; }
-.legend-line.dashed { border-top-style: dashed; }
 .swatch { width: 10px; height: 3px; border-radius: 2px; display: inline-block; }
 
 .grid line { stroke: var(--border-strong); stroke-width: 1; stroke-dasharray: 2 4; }

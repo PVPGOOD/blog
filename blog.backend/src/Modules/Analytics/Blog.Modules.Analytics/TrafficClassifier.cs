@@ -86,7 +86,8 @@ internal static class TrafficClassifier
     {
         if (string.IsNullOrWhiteSpace(userAgent)) return ("other", true);
         var ua = userAgent.ToLowerInvariant();
-        if (BotKeywords.Any(ua.Contains) || ua.Length < 16) return ("bot", true);
+        if (CrawlerCatalog.Classify(userAgent)?.Category is "ai" or "search" or "seo" or "tool"
+            || BotKeywords.Any(ua.Contains) || ua.Length < 16) return ("bot", true);
 
         var browser = ua.Contains("mozilla") || ua.Contains("safari") || ua.Contains("chrome") || ua.Contains("firefox")
                       || ua.Contains("edg/") || ua.Contains("opera") || ua.Contains("opr/");

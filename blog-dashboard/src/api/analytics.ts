@@ -8,6 +8,7 @@ export interface AnalyticsOverview {
   totalViews: number
   uniqueViews: number
   uniqueVisitors: number
+  uniqueIps?: number
   botViews: number
   sources: { type: string; count: number }[]
   devices: { device: string; count: number }[]
@@ -21,7 +22,7 @@ export interface AnalyticsBot { ua: string; count: number }
 type KeyCount = { key: string; count: number }
 
 const sourceLabels: Record<string, string> = {
-  ai: 'AI 助手', direct: '直接 / 未知', search: '搜索引擎', social: '社交平台', link: '外部链接', internal: '站内跳转', email: '邮件',
+  ai: 'AI 助手', direct: '无来源信息', search: '搜索引擎', social: '社交平台', link: '外部链接', internal: '站内跳转', email: '邮件',
 }
 
 export function trafficSourceLabel(type: string, name?: string | null) {
@@ -54,7 +55,7 @@ export async function fetchAnalyticsBots(days = 30, limit = 20): Promise<Analyti
 
 export type CrawlerCategory = 'search' | 'ai' | 'social' | 'seo' | 'other'
 
-export interface CrawlerStat { crawler: string; category: CrawlerCategory; hits: number; errors: number; paths: number; lastSeen: string }
+export interface CrawlerStat { crawler: string; category: CrawlerCategory | 'tool'; hits: number; errors: number; paths: number; lastSeen: string }
 export interface CrawlerDay { date: string; search: number; ai: number; social: number; seo: number; other: number }
 export interface CrawlerPath { path: string; hits: number; crawlers: number; lastStatus: number }
 export interface CrawlerHit { crawler: string; category: CrawlerCategory; path: string; status: number; at: string }
@@ -66,6 +67,7 @@ export interface CrawlerReport {
   topPaths: CrawlerPath[]
   topPostPaths?: CrawlerPath[]
   recent: CrawlerHit[]
+  httpTools?: CrawlerStat[]
 }
 
 export const fetchCrawlerReport = (days = 30) => request<CrawlerReport>(`/api/admin/analytics/crawlers?days=${days}`)

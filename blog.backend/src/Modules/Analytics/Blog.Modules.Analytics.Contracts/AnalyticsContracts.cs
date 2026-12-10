@@ -26,7 +26,10 @@ public sealed record AnalyticsOverview(
     int UniqueVisitors,
     int BotViews,
     IReadOnlyList<CountByKey> Sources,
-    IReadOnlyList<CountByKey> Devices);
+    IReadOnlyList<CountByKey> Devices)
+{
+    public int UniqueIps { get; init; }
+}
 
 public sealed record TimelinePoint(string Date, int Views, int Repeats, int Visitors);
 

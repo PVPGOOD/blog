@@ -22,7 +22,11 @@ public sealed record CrawlerReport(
     IReadOnlyList<CrawlerStat> Crawlers,
     IReadOnlyList<CrawlerDay> Timeline,
     IReadOnlyList<CrawlerPath> TopPaths,
-    IReadOnlyList<CrawlerHitView> Recent);
+    IReadOnlyList<CrawlerHitView> Recent)
+{
+    public IReadOnlyList<CrawlerPath> TopPostPaths { get; init; } = [];
+    public IReadOnlyList<CrawlerStat> HttpTools { get; init; } = [];
+}
 
 public interface ICrawlerQueries
 {
