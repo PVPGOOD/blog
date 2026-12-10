@@ -10,6 +10,7 @@ import NotInitializedView from '@/views/NotInitializedView.vue'
 import { useBackendHealth } from '@/composables/useBackendHealth'
 
 const route = useRoute()
+const isPreview = computed(() => route.name === 'post-preview')
 const { status: backendStatus, lastOnlineAt, pendingChecks } = useBackendHealth()
 
 /**
@@ -24,6 +25,7 @@ const layout = computed<'plain' | 'default'>(() => {
 })
 const layoutWide = computed(() =>
   route.path === '/' ||
+  isPreview.value ||
   route.path.startsWith('/post/') ||
   route.path.startsWith('/categories') ||
   route.path.startsWith('/tags') ||
@@ -35,19 +37,19 @@ const layoutWide = computed(() =>
 </script>
 
 <template>
-  <main v-if="backendStatus === 'checking'" class="boot" aria-live="polite">
+  <main v-if="!isPreview && backendStatus === 'checking'" class="boot" aria-live="polite">
     <div class="boot-progress" role="progressbar" aria-label="正在加载页面" aria-valuemin="0" aria-valuemax="100">
       <span />
     </div>
   </main>
 
   <MaintenanceView
-    v-else-if="backendStatus === 'offline'"
+    v-else-if="!isPreview && backendStatus === 'offline'"
     :last-online-at="lastOnlineAt"
   />
 
   <NotInitializedView
-    v-else-if="backendStatus === 'uninitialized'"
+    v-else-if="!isPreview && backendStatus === 'uninitialized'"
     :checks="pendingChecks"
   />
 

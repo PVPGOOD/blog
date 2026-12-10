@@ -1,15 +1,6 @@
-import { computed, onMounted, ref, watch } from 'vue'
-import { fetchAdminPost, fetchAdminPosts, fetchContentRepository, lockPost, syncContentNow, unlockPost, type AdminPostDetail, type AdminPostSummary, type ContentRepository, type PostStatus } from '@/api/content'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { fetchAdminPosts, fetchContentRepository, lockPost, syncContentNow, unlockPost, type AdminPostSummary, type ContentRepository, type PostStatus } from '@/api/content'
 import { formatApiError } from '@/api/http'
-import { renderMarkdown } from '@blog/common'
-
-/**
- * 文章（只读）：内容来自 Gitea 内容仓库，推送后由后端同步。
- *
- *   列表：状态、来源文件、最后同步；可按状态筛选、搜索
- *   预览：元数据 + 渲染后的正文；跳到 Gitea 编辑源文件
- *   紧急下线：不经过 Git 立即对公开隐藏，同步不会让它重新上线；解除锁定后立即重新同步
- */
 
 export type PostStatusFilter = 'active' | PostStatus
 
@@ -69,50 +60,23 @@ export function useAdminPosts() {
     window.clearTimeout(searchTimer)
     searchTimer = window.setTimeout(load, 250)
   })
+  onBeforeUnmount(() => window.clearTimeout(searchTimer))
 
   const lockedCount = computed(() => list.value.filter((p) => p.lock).length)
 
-  /* ── Gitea 链接 ── */
   const encodePath = (path: string) => path.split('/').map(encodeURIComponent).join('/')
-  const sourceUrl = (p: AdminPostSummary) =>
-    repo.value ? `${repo.value.webUrl}/src/branch/${encodeURIComponent(repo.value.branch)}/${encodePath(p.source.path)}` : ''
-  const editUrl = (p: AdminPostSummary) =>
-    repo.value ? `${repo.value.webUrl}/_edit/${encodeURIComponent(repo.value.branch)}/${encodePath(p.source.path)}` : ''
-  const commitUrl = (sha: string) => (repo.value ? `${repo.value.webUrl}/commit/${sha}` : '')
-
-  /* ── 预览 ── */
-  const drawerOpen = ref(false)
-  const detail = ref<AdminPostDetail | null>(null)
-  const detailLoading = ref(false)
-  const detailError = ref('')
-  const previewHtml = computed(() => (detail.value ? renderMarkdown(detail.value.contentMd) : ''))
-
-  async function openPreview(p: AdminPostSummary) {
-    drawerOpen.value = true
-    detail.value = null
-    detailError.value = ''
-    detailLoading.value = true
-    try {
-      detail.value = await fetchAdminPost(p.id)
-    } catch (e) {
-      detailError.value = formatApiError(e, '加载失败')
-    } finally {
-      detailLoading.value = false
-    }
+  function editUrl(post: AdminPostSummary) {
+    const repository = repo.value
+    if (!repository) return ''
+    const path = encodePath(post.source.path)
+    return `${repository.webUrl}/_edit/${encodeURIComponent(repository.branch)}/${path}`
   }
-
-  function closePreview() {
-    drawerOpen.value = false
-  }
-
-  /* ── 同步与紧急下线 ── */
   const busy = ref(false)
   const notice = ref<{ kind: 'ok' | 'err'; text: string } | null>(null)
 
   function replace(summary: AdminPostSummary) {
     const index = list.value.findIndex((x) => x.id === summary.id)
     if (index >= 0) list.value[index] = summary
-    if (detail.value?.post.id === summary.id) detail.value = { ...detail.value, post: summary }
   }
 
   async function toggleLock(p: AdminPostSummary) {
@@ -160,8 +124,7 @@ export function useAdminPosts() {
 
   return {
     list, total, loading, error, filter, q, lockedCount, repo, repoChecked,
-    sourceUrl, editUrl, commitUrl,
-    drawerOpen, detail, detailLoading, detailError, previewHtml, openPreview, closePreview,
+    editUrl,
     busy, notice, toggleLock, syncNow,
   }
 }

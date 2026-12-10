@@ -1,16 +1,19 @@
 <script setup lang="ts">
-import { onUnmounted, ref, watch } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { formatDate, formatDateTime } from '@/utils/content'
 import { Icon } from '@blog/common/components'
+import { safeImageSrc, type PreviewPost } from '@blog/common'
 import MarkdownRenderer from '@/components/post/MarkdownRenderer.vue'
 import Toc from '@/components/post/Toc.vue'
 import Comments from '@/components/comment/Comments.vue'
 import { usePostView } from './PostView'
 import { site, blockHtml, pageText } from '@/site/profile'
+import { previewMediaUrl } from '@/utils/previewMedia'
 
 const bodyEl = ref<HTMLElement | null>(null)
 const currentYear = new Date().getFullYear()
+const props = defineProps<{ previewPost?: PreviewPost; previewOrigin?: string }>()
 
 const {
   post, loading, loadError,
@@ -18,7 +21,13 @@ const {
   settings,
   items, activeId, scrollTo,
   progress, totalWords, readWords,
-} = usePostView(bodyEl)
+} = usePostView(bodyEl, props.previewPost ? () => props.previewPost : undefined)
+
+const cover = computed(() => {
+  const url = post.value?.coverImageUrl
+  if (!props.previewOrigin || !url) return url
+  return safeImageSrc(previewMediaUrl(url, props.previewOrigin))
+})
 
 watch(
   () => settings.readingStyle,
@@ -95,14 +104,14 @@ onUnmounted(() => {
           </div>
         </header>
 
-        <figure v-if="post.coverImageUrl" class="post-cover">
-          <img decoding="async" :src="post.coverImageUrl" :alt="post.title" />
+        <figure v-if="cover" class="post-cover">
+          <img decoding="async" :src="cover" :alt="post.title" :referrerpolicy="previewPost ? 'no-referrer' : undefined" />
         </figure>
 
         <hr class="hr-dashed" />
 
         <div ref="bodyEl">
-          <MarkdownRenderer class="article-body" :source="post.content" />
+          <MarkdownRenderer class="article-body" :source="post.content" :preview-origin="previewOrigin" />
         </div>
 
         <footer class="post-foot">
@@ -144,12 +153,12 @@ onUnmounted(() => {
           </RouterLink>
         </nav>
 
-        <div class="discussion-divider" aria-hidden="true">
+        <div v-if="!previewPost" class="discussion-divider" aria-hidden="true">
           <span>DISCUSSION</span>
         </div>
 
         <!-- 评论区 -->
-        <Comments :slug="post.slug" />
+        <Comments v-if="!previewPost" :slug="post.slug" />
       </div>
 
       <!-- 右侧粘性侧栏：随滚动跟随 -->

@@ -11,7 +11,7 @@ import type { Post } from '@/types'
 /**
  * PostView 数据装配。head（canonical、OG、JSON-LD）由服务端 SEO 引擎生成，见 useSeo。
  */
-export function usePostView(bodyEl: Ref<HTMLElement | null>) {
+export function usePostView(bodyEl: Ref<HTMLElement | null>, preview?: () => Post | undefined) {
   const route = useRoute()
   const router = useRouter()
   const slug = computed(() => route.params.slug as string)
@@ -22,7 +22,7 @@ export function usePostView(bodyEl: Ref<HTMLElement | null>) {
   const loading = ref(false)
   const loadError = ref('')
 
-  const post = computed<Post | null>(() => fullPost.value ?? summary.value ?? null)
+  const post = computed<Post | null>(() => preview ? preview() ?? null : fullPost.value ?? summary.value ?? null)
 
   const idx = computed(() => posts.findIndex((p) => p.slug === slug.value))
   const prev = computed(() => (idx.value > 0 ? posts[idx.value - 1] : null))
@@ -84,20 +84,17 @@ export function usePostView(bodyEl: Ref<HTMLElement | null>) {
     }
   }
 
-  watch(
-    slug,
-    (s) => {
+  if (!preview) {
+    watch(slug, (s) => {
       fullPost.value = null
       void loadDetail(s)
-    },
-    { immediate: true }
-  )
+    }, { immediate: true })
 
-  /* ============== SEO（仅兜底标题，其余由服务端生成） ============== */
-  useSeo(() => ({
-    title: post.value?.title ?? (loadError.value ? '页面不存在' : '加载中…'),
-    description: post.value?.description,
-  }))
+    useSeo(() => ({
+      title: post.value?.title ?? (loadError.value ? '页面不存在' : '加载中…'),
+      description: post.value?.description,
+    }))
+  }
 
   return {
     post, loading, loadError,

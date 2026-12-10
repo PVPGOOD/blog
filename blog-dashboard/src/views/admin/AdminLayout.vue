@@ -78,7 +78,6 @@ async function onLogout() {
 const items = [
   { to: '/admin', icon: 'home', label: '概览', exact: true },
   { to: '/admin/posts', icon: 'list', label: '文章' },
-  { to: '/admin/content', icon: 'git', label: '内容仓库' },
   { to: '/admin/categories', icon: 'folder', label: '分类' },
   { to: '/admin/comments', icon: 'message', label: '评论' },
   { to: '/admin/analytics', icon: 'sliders', label: '流量分析' },

@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { postPreviewPath } from '@blog/common'
 import { site } from '@/site/profile'
 import { track } from '@/composables/useTracking'
 
@@ -19,6 +20,12 @@ const routes = [
     path: '/post/:slug',
     name: 'post',
     component: () => import('@/views/PostView.vue'),
+  },
+  {
+    path: postPreviewPath,
+    name: 'post-preview',
+    component: () => import('@/views/PostPreviewView.vue'),
+    meta: { title: '文章预览' },
   },
   {
     path: '/categories',
@@ -88,7 +95,7 @@ router.afterEach((to) => {
   document.title = t ? `${t} · ${base}` : base
 
   // 上报访问；404 不计入
-  if (to.name === 'not-found') return
+  if (to.name === 'not-found' || to.name === 'post-preview') return
   // 等下一帧让 useSeo 写完 title 再发
   setTimeout(() => track(to.path, document.title), 0)
 })
