@@ -171,6 +171,7 @@ public static class Platform
                 headers.StrictTransportSecurity = "max-age=31536000; includeSubDomains";
             await next(http);
         });
+        app.UseVisitorFrontend();
         app.UseRouting();
         // 接口面隔离放在 CORS / 认证 / 限流之前：公网请求后台接口与请求不存在的路由得到完全相同的 404
         app.UseMiddleware<AdminGatewayMiddleware>();
