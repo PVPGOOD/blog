@@ -1,0 +1,6 @@
+[Unit]
+Description=Check for a published Blog image
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/podman auto-update --rollback --filter label=io.pvpgood.blog.autoupdate=true

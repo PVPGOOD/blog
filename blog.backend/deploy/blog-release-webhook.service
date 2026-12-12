@@ -1,0 +1,10 @@
+[Unit]
+Description=Accept signed Blog release notifications
+
+[Service]
+EnvironmentFile=%h/.config/blog/release-webhook.env
+ExecStart=/usr/bin/python3 %h/.local/lib/blog/release-webhook.py
+Restart=on-failure
+
+[Install]
+WantedBy=default.target

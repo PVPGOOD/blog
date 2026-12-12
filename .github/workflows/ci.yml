@@ -2,9 +2,10 @@ name: CI
 
 on:
   pull_request:
-    branches: [public, main]
+    branches: [main]
   push:
-    branches: [public, main]
+    branches: [main]
+    tags: ['v*']
   workflow_dispatch:
 
 permissions:
@@ -36,7 +37,14 @@ jobs:
           npm --prefix blog-obsidian test
       - run: npm run build -w blog-common
       - run: npm run check -w ${{ matrix.workspace }}
-      - run: npm run build -w ${{ matrix.workspace }}
+      - name: Build frontend
+        env:
+          CI_COMMIT_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: |
+          if [[ -n "$CI_COMMIT_TAG" && "${{ matrix.workspace }}" == blog ]]; then
+            export VITE_API_BASE=''
+          fi
+          npm run build -w "${{ matrix.workspace }}"
       - uses: actions/upload-artifact@v6
         with:
           name: ${{ matrix.workspace }}
@@ -69,6 +77,9 @@ jobs:
           - { name: native-aot, aot: true, self-contained: true }
           - { name: jit-self-contained, aot: false, self-contained: true }
           - { name: jit-framework-dependent, aot: false, self-contained: false }
+        include:
+          - target: { rid: linux-x64, runner: ubuntu-24.04 }
+            variant: { name: native-aot, aot: true, self-contained: true }
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-dotnet@v5
@@ -91,6 +102,7 @@ jobs:
           --self-contained ${{ matrix.variant.self-contained }}
           -p:PublishAot=${{ matrix.variant.aot }}
           -p:EnableRequestDelegateGenerator=true
+          "-p:SourceRevisionId=$(git rev-parse HEAD)"
           --output publish
       - name: Archive Linux output with executable permissions
         if: runner.os == 'Linux'
@@ -100,3 +112,65 @@ jobs:
           name: blog-api-${{ matrix.target.rid }}-${{ matrix.variant.name }}
           path: ${{ runner.os == 'Linux' && 'publish.tar.gz' || 'publish/' }}
           if-no-files-found: error
+
+  oci:
+    name: Publish OCI image
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: [frontend, backend-tests, backend-build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Validate release tag
+        env:
+          TAG: ${{ github.ref_name }}
+        run: '[[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]'
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v6
+        with:
+          name: blog
+          path: image/frontend
+      - uses: actions/download-artifact@v6
+        with:
+          pattern: blog-api-linux-*-native-aot
+          path: artifacts
+      - name: Prepare image context
+        id: context
+        run: |
+          mkdir -p image/api/{amd64,arm64} image/data/keys
+          tar -xzf artifacts/blog-api-linux-x64-native-aot/publish.tar.gz -C image/api/amd64
+          tar -xzf artifacts/blog-api-linux-arm64-native-aot/publish.tar.gz -C image/api/arm64
+          rm -f image/frontend/_headers image/frontend/_redirects
+          test -s image/frontend/index.html
+          test -x image/api/amd64/Blog.Api
+          test -x image/api/arm64/Blog.Api
+          printf 'revision=%s\n' "$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: image
+          file: blog.backend/Containerfile.release
+          platforms: linux/amd64,linux/arm64
+          outputs: type=image,push=true,oci-mediatypes=true
+          tags: ghcr.io/pvpgood/blog:${{ github.ref_name }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.version=${{ github.ref_name }}
+            org.opencontainers.image.revision=${{ steps.context.outputs.revision }}
+          annotations: index:org.opencontainers.image.revision=${{ steps.context.outputs.revision }}
+
+  promote:
+    if: github.event_name == 'push' && github.ref_type == 'tag' && !contains(github.ref_name, '-')
+    needs: oci
+    uses: ./.github/workflows/deploy-release.yml
+    with:
+      tag: ${{ github.ref_name }}
+    permissions:
+      contents: read
+      packages: write
