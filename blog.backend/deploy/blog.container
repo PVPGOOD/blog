@@ -1,0 +1,22 @@
+[Unit]
+Description=Blog API and visitor frontend
+
+[Container]
+Image=ghcr.io/pvpgood/blog:stable
+AutoUpdate=registry
+Pull=missing
+Label=io.pvpgood.blog.autoupdate=true
+Notify=healthy
+# 沿用生产环境变量（包括 ConnectionStrings__Blog）、现有 Podman 网络和密钥卷。
+EnvironmentFile=%h/.config/blog/blog.env
+Network=blog_default
+NetworkAlias=blog-api
+PublishPort=127.0.0.1:31080:8080
+Volume=blog_apikeys:/data/keys
+
+[Service]
+Restart=on-failure
+TimeoutStartSec=120
+
+[Install]
+WantedBy=default.target

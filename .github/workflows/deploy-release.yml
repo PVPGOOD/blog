@@ -1,0 +1,89 @@
+name: Promote production release
+
+on:
+  release:
+    types: [published]
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: blog-production
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    if: github.event_name != 'release' || !github.event.release.prerelease
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.tag || github.event.release.tag_name }}
+          persist-credentials: false
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Promote the latest published release to stable
+        id: promote
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE: ghcr.io/pvpgood/blog
+          TAG: ${{ inputs.tag || github.event.release.tag_name }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if ! latest_tag=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq '.tag_name' 2>&1); then
+            if [[ "$latest_tag" == *"(HTTP 404)"* ]]; then
+              echo "No formal release has been published."
+              exit 0
+            fi
+            echo "$latest_tag" >&2
+            exit 1
+          fi
+          if [[ "$TAG" != "$latest_tag" ]]; then
+            echo "Release $TAG is not marked as latest; keeping the current stable image."
+            exit 0
+          fi
+          if ! manifest=$(docker buildx imagetools inspect "$IMAGE:$TAG" --format '{{json .Manifest}}'); then
+            if [[ "$GITHUB_EVENT_NAME" == release ]]; then
+              echo "The tag build will retry promotion when it publishes the image."
+              exit 0
+            fi
+            exit 1
+          fi
+          revision=$(jq -er '.annotations["org.opencontainers.image.revision"]' <<< "$manifest")
+          [[ "$revision" == "$(git rev-parse HEAD)" ]]
+          digest=$(jq -er '.digest' <<< "$manifest")
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          docker buildx imagetools create --tag "$IMAGE:stable" "$IMAGE@$digest"
+          printf 'updated=true\n' >> "$GITHUB_OUTPUT"
+      - name: Notify production to check for an update
+        if: steps.promote.outputs.updated == 'true' && vars.PRODUCTION_WEBHOOK_URL != ''
+        env:
+          WEBHOOK_URL: ${{ vars.PRODUCTION_WEBHOOK_URL }}
+          BLOG_RELEASE_WEBHOOK_SECRET: ${{ secrets.PRODUCTION_WEBHOOK_SECRET }}
+        run: |
+          export WEBHOOK_TIMESTAMP=$(date +%s)
+          signature=$(python3 - <<'PY'
+          import hmac
+          import os
+
+          key = os.environ["BLOG_RELEASE_WEBHOOK_SECRET"].encode()
+          if len(key) < 32:
+              raise SystemExit("PRODUCTION_WEBHOOK_SECRET must be at least 32 bytes")
+          message = f'blog-release:{os.environ["WEBHOOK_TIMESTAMP"]}'.encode()
+          print(hmac.digest(key, message, "sha256").hex())
+          PY
+          )
+          curl --proto '=https' --fail --silent --show-error --max-time 10 \
+            --retry 2 --retry-all-errors --request POST \
+            --header "X-Blog-Timestamp: $WEBHOOK_TIMESTAMP" \
+            --header "X-Blog-Signature: $signature" -- "$WEBHOOK_URL"
