@@ -80,6 +80,8 @@ jobs:
         include:
           - target: { rid: linux-x64, runner: ubuntu-24.04 }
             variant: { name: native-aot, aot: true, self-contained: true }
+          - target: { rid: linux-x64, runner: ubuntu-24.04 }
+            variant: { name: jit-self-contained, aot: false, self-contained: true }
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-dotnet@v5
@@ -101,15 +103,36 @@ jobs:
           --runtime ${{ matrix.target.rid }}
           --self-contained ${{ matrix.variant.self-contained }}
           -p:PublishAot=${{ matrix.variant.aot }}
+          -p:PublishSingleFile=${{ matrix.variant.self-contained && !matrix.variant.aot }}
+          -p:IncludeNativeLibrariesForSelfExtract=${{ matrix.variant.self-contained && !matrix.variant.aot }}
+          -p:StaticWebAssetsEnabled=false
+          -p:IsTransformWebConfigDisabled=true
           -p:EnableRequestDelegateGenerator=true
           "-p:SourceRevisionId=$(git rev-parse HEAD)"
           --output publish
+      - name: Verify self-contained package
+        if: matrix.variant.self-contained
+        shell: bash
+        run: |
+          executable=publish/Blog.Api
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            executable+=.exe
+          fi
+          test -s "$executable"
+          test -s publish/appsettings.json
+          test -s publish/moderation-words.txt
+          files=(publish/*)
+          if [[ "${#files[@]}" -ne 3 ]]; then
+            printf 'Unexpected files in publish directory:\n%s\n' "${files[@]}"
+            exit 1
+          fi
       - name: Archive Linux output with executable permissions
-        if: runner.os == 'Linux'
+        if: matrix.variant.self-contained && runner.os == 'Linux'
         run: tar -czf publish.tar.gz -C publish .
       - uses: actions/upload-artifact@v6
+        if: matrix.variant.self-contained
         with:
-          name: blog-api-${{ matrix.target.rid }}-${{ matrix.variant.name }}
+          name: blog-api-${{ github.ref_type == 'tag' && github.ref_name || 'dev' }}-${{ matrix.target.rid }}${{ matrix.variant.aot && '-aot' || '' }}
           path: ${{ runner.os == 'Linux' && 'publish.tar.gz' || 'publish/' }}
           if-no-files-found: error
 
@@ -133,14 +156,16 @@ jobs:
           path: image/frontend
       - uses: actions/download-artifact@v6
         with:
-          pattern: blog-api-linux-*-native-aot
+          pattern: blog-api-${{ github.ref_name }}-linux-*-aot
           path: artifacts
       - name: Prepare image context
         id: context
+        env:
+          TAG: ${{ github.ref_name }}
         run: |
           mkdir -p image/api/{amd64,arm64} image/data/keys
-          tar -xzf artifacts/blog-api-linux-x64-native-aot/publish.tar.gz -C image/api/amd64
-          tar -xzf artifacts/blog-api-linux-arm64-native-aot/publish.tar.gz -C image/api/arm64
+          tar -xzf "artifacts/blog-api-$TAG-linux-x64-aot/publish.tar.gz" -C image/api/amd64
+          tar -xzf "artifacts/blog-api-$TAG-linux-arm64-aot/publish.tar.gz" -C image/api/arm64
           rm -f image/frontend/_headers image/frontend/_redirects
           test -s image/frontend/index.html
           test -x image/api/amd64/Blog.Api

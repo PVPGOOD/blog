@@ -5,8 +5,7 @@ repo="${1:?缺少 GitHub 仓库}"
 tag="${2:?缺少发布 tag}"
 [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
 
-if ! release=$(gh api "repos/$repo/releases/tags/$tag" \
-    --jq '{draft,prerelease,assets:[.assets[].name]}' 2>&1); then
+if ! release=$(gh api "repos/$repo/releases/tags/$tag" 2>&1); then
     if [[ "${GITHUB_EVENT_NAME:-}" != workflow_dispatch && "$release" == *"(HTTP 404)"* ]]; then
         echo "等待 $tag 的正式 Release。"
         exit 0
@@ -34,22 +33,23 @@ if [[ "$oci" != success ]]; then
     exit 0
 fi
 
+prefix="blog-api-$tag-"
 artifacts=$(gh api --paginate "repos/$repo/actions/runs/$run_id/artifacts?per_page=100" \
-    --jq '.artifacts[] | select(.expired == false and (.name | test("^blog-api-[a-z0-9-]+$"))) | [.id, .name] | @tsv')
-[[ -n "$artifacts" ]] || { echo "找不到 $tag 的后端构建产物。" >&2; exit 1; }
-existing=$(jq -r '.assets[]' <<< "$release")
-
+    | jq -r --arg prefix "$prefix" '.artifacts[] | select(.expired == false and (.name | startswith($prefix))) | [.id, .name] | @tsv')
+[[ -n "$artifacts" ]] || { echo "找不到 $tag 的自包含发布产物。" >&2; exit 1; }
 staging=$(mktemp -d)
 trap 'rm -rf -- "$staging"' EXIT
 packages=()
 while IFS=$'\t' read -r id name; do
+    target="${name#"$prefix"}"
+    [[ "$target" =~ ^(linux|win)-(x64|arm64)(-aot)?$ ]]
     extension=zip
-    if [[ "$name" == blog-api-linux-* ]]; then
+    if [[ "$target" == linux-* ]]; then
         extension=tar.gz
     fi
 
     filename="$name.$extension"
-    if grep -Fqx -- "$filename" <<< "$existing"; then
+    if jq -e --arg name "$filename" '.assets | any(.name == $name)' <<< "$release" >/dev/null; then
         continue
     fi
 
@@ -64,4 +64,47 @@ done <<< "$artifacts"
 
 if ((${#packages[@]})); then
     gh release upload "$tag" --repo "$repo" "${packages[@]}"
+fi
+
+release=$(gh api "repos/$repo/releases/tags/$tag")
+original_notes=$(jq -r '.body // ""' <<< "$release")
+notes=$(awk '
+    /^<!-- blog-downloads:start -->$/ { skip = 1; next }
+    /^<!-- blog-downloads:end -->$/ { skip = 0; next }
+    !skip && (started || NF) { started = 1; print }
+' <<< "$original_notes")
+
+{
+    printf '<!-- blog-downloads:start -->\n## 下载地址\n\n'
+    printf '| 平台 | AOT（推荐） | JIT 自包含 |\n'
+    printf '| --- | --- | --- |\n'
+    for target in linux-x64 linux-arm64 win-x64 win-arm64; do
+        case "$target" in
+            linux-x64) label='Linux x64'; extension=tar.gz ;;
+            linux-arm64) label='Linux ARM64'; extension=tar.gz ;;
+            win-x64) label='Windows x64'; extension=zip ;;
+            win-arm64) label='Windows ARM64'; extension=zip ;;
+        esac
+        printf '| %s ' "$label"
+        for suffix in -aot ''; do
+            filename="$prefix$target$suffix.$extension"
+            url=$(jq -r --arg name "$filename" '.assets[] | select(.name == $name) | .browser_download_url' <<< "$release")
+            if [[ -n "$url" ]]; then
+                printf '| [下载](%s) ' "$url"
+            else
+                printf '| — '
+            fi
+        done
+        printf '|\n'
+    done
+    printf '\nAOT 无需安装 .NET。\n\n'
+    printf 'OCI 镜像（Linux x64 / ARM64）：`ghcr.io/%s:%s`\n' "${repo,,}" "$tag"
+    printf '<!-- blog-downloads:end -->\n'
+    if [[ -n "$notes" ]]; then
+        printf '\n%s\n' "$notes"
+    fi
+} > "$staging/release-notes.md"
+
+if [[ $(< "$staging/release-notes.md") != "$original_notes" ]]; then
+    gh release edit "$tag" --repo "$repo" --notes-file "$staging/release-notes.md" >/dev/null
 fi
