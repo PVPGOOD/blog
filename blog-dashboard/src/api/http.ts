@@ -45,7 +45,7 @@ const CODE_MESSAGES: Record<string, string> = {
   'media.storage-not-configured': '对象存储未配置',
   'links.duplicate-url': '这个网址已经存在',
   'content.repository-not-connected': '还没有连接内容仓库',
-  'content.invalid-token': 'Gitea 令牌无效或已过期',
+  'content.invalid-token': '仓库访问令牌无效或已过期',
   'content.gitea-unreachable': '无法连接 Gitea，请检查地址是否正确、后端能否访问',
 }
 

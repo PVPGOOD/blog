@@ -235,7 +235,7 @@ const {
               <section class="grp" :class="{ highlight: inReader }">
                 <header class="grp-head">
                   <span class="grp-name">文章目录</span>
-                  <span class="grp-desc">侧栏 ToC 显示</span>
+                  <span class="grp-desc">仅文章页生效</span>
                 </header>
                 <div class="seg">
                   <button

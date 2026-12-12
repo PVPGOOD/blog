@@ -37,6 +37,7 @@ internal sealed class Post
     public string? CanonicalOverride { get; set; }
     public bool NoIndex { get; set; }
     public int ReadingMinutes { get; set; }
+    public int CharacterCount { get; set; }
     public List<string> RedirectFrom { get; set; } = [];
     public DateTimeOffset? PublishAt { get; set; }
     public DateTimeOffset? PublishedAt { get; set; }
@@ -70,7 +71,7 @@ internal sealed class Post
     }
 
     public PostSummary ToSummary()
-        => new(Id, Slug, Title, Subtitle, Summary, Category, Tags, Featured, ReadingMinutes, CoverImageUrl, PublishedAt, UpdatedAt, CreatedAt);
+        => new(Id, Slug, Title, Subtitle, Summary, Category, Tags, Featured, ReadingMinutes, CoverImageUrl, PublishedAt, UpdatedAt, CreatedAt, CharacterCount);
 
     public PublishedPost ToPublished() => new(ToSummary(), ContentMd, ContentHtml, Seo, Summary == AutoSummary(ContentMd));
 

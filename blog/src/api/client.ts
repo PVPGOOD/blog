@@ -70,6 +70,7 @@ const CODE_MESSAGES: Record<string, string> = {
   'comments.invalid-website': '网址需以 http(s):// 开头',
   'comments.post-not-published': '文章不存在或未发布',
   'comments.not-owner': '只能删除自己的评论',
+  'comments.closed': '此讨论区暂时关闭',
   'links.apply-disabled': '友链申请暂未开放',
   'links.duplicate-url': '这个网址已经提交过了',
   'content.post-not-found': '文章不存在或未发布',
@@ -177,6 +178,7 @@ interface PostListItemDto {
   tags: string[]
   featured: boolean
   readingMinutes: number
+  characterCount?: number
   coverImageUrl?: string | null
   publishedAt?: string | null
   updatedAt: string
@@ -195,6 +197,7 @@ export interface ApiPostListItem {
   tags: string[]
   featured: boolean
   readingTimeMinutes: number
+  characterCount?: number
   viewCount: number
   coverImageUrl?: string | null
   publishedAt?: string | null
@@ -220,6 +223,7 @@ function toListItem(p: PostListItemDto): ApiPostListItem {
     tags: p.tags ?? [],
     featured: p.featured,
     readingTimeMinutes: p.readingMinutes,
+    characterCount: p.characterCount,
     viewCount: p.viewCount,
     coverImageUrl: p.coverImageUrl,
     publishedAt: p.publishedAt,
@@ -430,6 +434,8 @@ export interface SiteProfileDto {
   avatarUrl?: string | null
   heroTitle: string
   heroSubtitle: string
+  commentsEnabled?: boolean
+  guestbookEnabled?: boolean
   socialLinks: { name: string; url: string; icon: string }[]
   seriesTitle: string
   seriesSubtitle: string

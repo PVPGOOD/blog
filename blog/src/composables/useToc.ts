@@ -86,7 +86,10 @@ export function useToc({ rootRef, source, offset = 110 }: Options) {
   function scrollTo(id: string) {
     const el = document.getElementById(id)
     if (!el) return
-    el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    el.tabIndex = -1
+    el.focus({ preventScroll: true })
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    el.scrollIntoView({ behavior: reducedMotion ? 'instant' : 'smooth', block: 'start' })
     history.replaceState(null, '', `#${id}`)
     activeId.value = id
   }

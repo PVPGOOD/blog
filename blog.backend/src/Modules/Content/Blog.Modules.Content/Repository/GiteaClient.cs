@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Blog.Modules.Content.Sync;
 
 namespace Blog.Modules.Content.Repository;
 
@@ -26,7 +27,6 @@ internal sealed class GiteaException(int status, string message) : Exception(mes
 internal sealed class GiteaClient(IHttpClientFactory httpFactory)
 {
     public const string HttpClientName = "gitea";
-    public const long MaxArchiveBytes = 200L * 1024 * 1024;
 
     public Task<GiteaUser> GetUserAsync(GiteaEndpoint ep, CancellationToken ct)
         => SendAsync(ep, HttpMethod.Get, "/user", null, GiteaJsonContext.Default.GiteaUser, ct)!;
@@ -104,27 +104,21 @@ internal sealed class GiteaClient(IHttpClientFactory httpFactory)
         return SendAsync(ep, HttpMethod.Post, $"/repos/{Seg(owner)}/{Seg(name)}/contents", body, GiteaJsonContext.Default.JsonElement, ct);
     }
 
-    /// <summary>下载某个提交的 tar.gz 归档（超过 <see cref="MaxArchiveBytes"/> 时报错）。</summary>
+    /// <summary>下载某个提交的 tar.gz 归档。</summary>
     public async Task<byte[]> DownloadArchiveAsync(GiteaEndpoint ep, string owner, string name, string commit, CancellationToken ct)
     {
         using var request = CreateRequest(ep, HttpMethod.Get, $"/repos/{Seg(owner)}/{Seg(name)}/archive/{Seg(commit)}.tar.gz", null);
         using var response = await SendRawAsync(request, ct);
         await EnsureSuccessAsync(response, ct);
 
-        if (response.Content.Headers.ContentLength is > MaxArchiveBytes)
-            throw new GiteaException(413, $"仓库归档超过 {MaxArchiveBytes / 1024 / 1024} MB");
-
-        await using var stream = await response.Content.ReadAsStreamAsync(ct);
-        using var buffer = new MemoryStream();
-        var chunk = new byte[81920];
-        int read;
-        while ((read = await stream.ReadAsync(chunk, ct)) > 0)
+        try
         {
-            if (buffer.Length + read > MaxArchiveBytes)
-                throw new GiteaException(413, $"仓库归档超过 {MaxArchiveBytes / 1024 / 1024} MB");
-            buffer.Write(chunk, 0, read);
+            return await ContentArchive.ReadDownloadAsync(response.Content, ct);
         }
-        return buffer.ToArray();
+        catch (InvalidDataException ex)
+        {
+            throw new GiteaException(413, ex.Message);
+        }
     }
 
     /// <summary>提交状态（在 Gitea 提交列表里显示 ✓ / ✗）。description 超过 140 字符会被截断。</summary>

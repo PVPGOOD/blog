@@ -66,7 +66,7 @@ public sealed record TextBlockBody(
 
 public sealed record SiteProfileBody(
     [property: NotUserText("头像地址，校验为 http(s) 或站内路径"), MaxSize(512)] string? AvatarUrl,
-    [property: UserText(Max = 120, Required = true)] string HeroTitle,
+    [property: UserText(Max = 120)] string? HeroTitle,
     [property: UserText(Max = 300)] string? HeroSubtitle,
     [property: MaxSize(SiteProfileLimits.MaxSocialLinks)] IReadOnlyList<SocialLinkBody>? SocialLinks,
     [property: UserText(Max = 60)] string? SeriesTitle,
@@ -76,7 +76,9 @@ public sealed record SiteProfileBody(
     [property: UserText(Max = 200)] string? FooterNote,
     [property: MaxSize(30)] IReadOnlyList<PageCopyBody>? Pages,
     [property: MaxSize(30)] IReadOnlyList<TextBlockBody>? Blocks,
-    [property: System.ComponentModel.DataAnnotations.Range(1, 50)] int? PostsPerPage) : IRequestBody;
+    [property: System.ComponentModel.DataAnnotations.Range(1, 50)] int? PostsPerPage,
+    bool? CommentsEnabled,
+    bool? GuestbookEnabled) : IRequestBody;
 
 public sealed record IndexNowBody([property: NotUserText("站内路径")] IReadOnlyList<string>? Paths) : IRequestBody;
 
@@ -221,7 +223,7 @@ internal static class SiteEndpoints
     {
         var command = new UpdateSiteProfileCommand(
             body.AvatarUrl,
-            body.HeroTitle,
+            body.HeroTitle ?? string.Empty,
             body.HeroSubtitle ?? string.Empty,
             (body.SocialLinks ?? []).Select(l => new SocialLinkItem(l.Name, l.Url, l.Icon ?? "link")).ToList(),
             body.SeriesTitle ?? string.Empty,
@@ -231,7 +233,9 @@ internal static class SiteEndpoints
             body.FooterNote,
             body.Pages?.Select(p => new PageCopy(p.Key, p.Title, p.Intro ?? string.Empty, p.SeoDescription)).ToList(),
             body.Blocks?.Select(b => new TextBlockInput(b.Key, b.ContentMd ?? string.Empty)).ToList(),
-            body.PostsPerPage);
+            body.PostsPerPage,
+            body.CommentsEnabled,
+            body.GuestbookEnabled);
         return (await profile.UpdateAsync(http.IfMatch(), command, ct)).ToHttpWithETag(http, v => v.Version);
     }
 

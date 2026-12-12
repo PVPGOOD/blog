@@ -10,11 +10,11 @@ import { useSeo } from '@/composables/useSeo'
 const route = useRoute()
 const router = useRouter()
 
-const query = ref<string>((route.query.q as string) || '')
+const query = ref('')
 const page = ref<number>(Number(route.query.page) || 1)
 
 watchEffect(() => {
-  query.value = (route.query.q as string) || ''
+  query.value = typeof route.query.q === 'string' ? route.query.q : ''
   page.value = Number(route.query.page) || 1
 })
 
@@ -64,114 +64,127 @@ useSeo(() => ({
 </script>
 
 <template>
-  <section class="head fade-up">
-    <div class="title-row">
+  <div class="posts-page">
+    <header class="head">
       <h1 class="title">{{ pageText('posts').title }}</h1>
-      <span class="kbd-hint">{{ filtered.length }} / {{ posts.length }}</span>
-    </div>
-    <p v-if="pageText('posts').intro" class="muted desc">{{ pageText('posts').intro }}</p>
 
-    <form class="search glass" role="search" @submit.prevent="updateQuery">
-      <Icon name="search" :size="16" />
-      <input
-        v-model="query"
-        type="search"
-        placeholder="Search by keyword, tag or category..."
-        @input="updateQuery"
-      />
-      <button v-if="query" type="button" class="clear" @click="query = ''; updateQuery()">
-        <Icon name="close" :size="14" />
-      </button>
-    </form>
-  </section>
+      <form class="search" role="search" @submit.prevent="updateQuery">
+        <Icon name="search" :size="16" aria-hidden="true" />
+        <input v-model="query" type="search" aria-label="搜索文章" placeholder="搜索文章、标签或分类" @input="updateQuery" />
+        <button v-if="query" type="button" class="clear" aria-label="清除搜索" @click="query = ''; updateQuery()">
+          <Icon name="close" :size="14" />
+        </button>
+      </form>
+    </header>
 
-  <hr class="hr-dashed" />
+    <section class="results" aria-label="文章列表">
+      <p v-if="postsState.loaded" class="count" role="status">
+        {{ query.trim() ? `找到 ${filtered.length} 篇文章` : `共 ${posts.length} 篇文章` }}
+      </p>
+      <div v-if="pageItems.length" class="list">
+        <PostCard v-for="post in pageItems" :key="post.slug" :post="post" compact />
+      </div>
+      <div v-else-if="postsState.loading" class="empty">
+        <p>加载文章中…</p>
+      </div>
+      <div v-else-if="postsState.error" class="empty">
+        <p>无法加载文章列表：{{ postsState.error }}</p>
+        <button class="reset" type="button" @click="loadPosts()">重新加载</button>
+      </div>
+      <div v-else-if="query" class="empty">
+        <p>没有匹配的文章。</p>
+        <button class="reset" type="button" @click="query = ''; updateQuery()">清除搜索</button>
+      </div>
+      <div v-else class="empty">
+        <p>还没有任何文章。</p>
+      </div>
 
-  <div v-if="pageItems.length" class="list">
-    <PostCard
-      v-for="(p, i) in pageItems"
-      :key="p.slug"
-      :post="p"
-      :index="(page - 1) * site.postsPerPage + i"
-    />
+      <nav v-if="totalPages > 1" class="pager" aria-label="分页">
+        <button class="pager-btn" :disabled="page <= 1" @click="goTo(page - 1)">
+          <Icon name="arrow-left" :size="14" /> 上一页
+        </button>
+        <span class="pager-info">第 {{ page }} / {{ totalPages }} 页</span>
+        <button class="pager-btn" :disabled="page >= totalPages" @click="goTo(page + 1)">
+          下一页 <Icon name="arrow-right" :size="14" />
+        </button>
+      </nav>
+    </section>
   </div>
-  <div v-else-if="postsState.loading" class="empty glass">
-    <p>加载文章中…</p>
-  </div>
-  <div v-else-if="postsState.error" class="empty glass">
-    <p>无法加载文章列表：{{ postsState.error }}</p>
-    <button class="reset" type="button" @click="loadPosts()">重新加载</button>
-  </div>
-  <div v-else-if="query" class="empty glass">
-    <p>没有匹配的文章。</p>
-    <button class="reset" @click="query = ''; updateQuery()">清除搜索</button>
-  </div>
-  <div v-else class="empty glass">
-    <p>还没有任何文章。</p>
-    <span class="empty-sub">登录后台后即可发布第一篇文章。</span>
-  </div>
-
-  <nav v-if="totalPages > 1" class="pager" aria-label="分页">
-    <button class="pager-btn" :disabled="page <= 1" @click="goTo(page - 1)">
-      <Icon name="arrow-left" :size="14" /> Prev
-    </button>
-    <span class="pager-info">
-      <span class="cur">{{ page }}</span>
-      <span class="sep">/</span>
-      <span>{{ totalPages }}</span>
-    </span>
-    <button class="pager-btn" :disabled="page >= totalPages" @click="goTo(page + 1)">
-      Next <Icon name="arrow-right" :size="14" />
-    </button>
-  </nav>
 </template>
 
 <style scoped>
-.head { padding: 1.6rem 0 1.5rem; }
-.title-row {
-  display: flex;
-  align-items: baseline;
-  gap: 0.85rem;
+.posts-page {
+  display: grid;
+  grid-template-areas: "search" "results";
+  align-items: start;
+  gap: 1.5rem;
+  width: min(100%, 64rem);
+  margin-inline: auto;
+  padding-block: clamp(1.25rem, 4vw, 3rem) 2rem;
 }
+
+.head { grid-area: search; min-width: 0; }
+.results { grid-area: results; min-width: 0; }
+
+@media (min-width: 800px) {
+  .posts-page {
+    --sidebar-width: 16rem;
+    --column-gap: clamp(2rem, 5vw, 4rem);
+    position: relative;
+    align-self: stretch;
+    grid-template-areas: "results search";
+    grid-template-columns: minmax(0, 1fr) minmax(0, var(--sidebar-width));
+    column-gap: var(--column-gap);
+  }
+
+  .posts-page::before {
+    content: '';
+    position: absolute;
+    inset-block: 0.75rem;
+    inset-inline-end: calc(var(--sidebar-width) + var(--column-gap) / 2);
+    border-inline-start: 1px dashed var(--border-strong);
+    pointer-events: none;
+  }
+}
+
 .title {
   font-family: var(--font-display);
-  font-size: 2rem;
-  margin: 0 0 0.25rem;
+  font-size: clamp(1.35rem, 2.5vw, 1.6rem);
+  margin: 0;
+  line-height: 1.3;
   letter-spacing: -0.02em;
-  position: relative;
-  padding-left: 0.85rem;
+  text-align: center;
 }
-.title::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 0.25em;
-  bottom: 0.25em;
-  width: 3px;
-  background: var(--accent);
-  border-radius: 3px;
-}
-.kbd-hint {
-  font-family: var(--font-display);
-  font-size: 0.78rem;
+.count {
+  margin: 0;
+  padding-bottom: 0.65rem;
+  border-bottom: 1px solid var(--border);
   color: var(--text-soft);
-  padding: 0.15rem 0.55rem;
-  border: 1px dashed var(--border-strong);
-  border-radius: 999px;
+  font-size: 0.8rem;
 }
-.desc { margin: 0.4rem 0 1.2rem; }
 
 .search {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
-  padding: 0.7rem 1rem;
+  gap: 0.5rem;
+  width: min(100%, 28rem);
+  margin: 0.8rem auto 0;
+  padding: 0.55rem 0.75rem;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+  background: transparent;
   color: var(--text-muted);
-  max-width: 560px;
   transition: border-color var(--transition);
 }
-.search:focus-within { border-color: var(--accent); }
+@media (min-width: 800px) {
+  .search {
+    width: min(100%, 14rem);
+    margin-inline: auto 0;
+  }
+}
+.search:focus-within { border-color: var(--accent); outline: 1px solid var(--accent); }
 .search input {
+  min-width: 0;
   flex: 1;
   background: transparent;
   border: none;
@@ -181,6 +194,7 @@ useSeo(() => ({
   color: var(--text);
   font-size: 0.92rem;
 }
+.search input::-webkit-search-cancel-button { appearance: none; }
 .search input::placeholder { color: var(--text-soft); }
 .clear {
   display: inline-flex;
@@ -188,18 +202,12 @@ useSeo(() => ({
   justify-content: center;
   width: 22px;
   height: 22px;
-  background: var(--bg-soft);
+  background: transparent;
   border: none;
   border-radius: 50%;
   color: var(--text-muted);
 }
 .clear:hover { color: var(--accent); }
-
-.list {
-  display: grid;
-  gap: 1rem;
-  grid-template-columns: 1fr;
-}
 
 .empty {
   padding: 2.5rem 1rem;
@@ -211,21 +219,15 @@ useSeo(() => ({
   gap: 0.85rem;
   align-items: center;
 }
-.empty-sub {
-  font-size: 0.82rem;
-  color: var(--text-soft);
-}
 .reset {
-  background: var(--accent);
-  color: var(--on-accent);
-  border: none;
-  padding: 0.4rem 1rem;
-  border-radius: 999px;
-  font-family: var(--font-display);
-  font-size: 0.85rem;
-  transition: background var(--transition);
+  background: transparent;
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  padding: 0.35rem 0.75rem;
+  border-radius: 0.4rem;
+  font: inherit;
 }
-.reset:hover { background: var(--accent-hover); }
+.reset:hover { color: var(--accent); }
 
 .pager {
   display: flex;
@@ -240,11 +242,9 @@ useSeo(() => ({
   align-items: center;
   gap: 0.4rem;
   padding: 0.5rem 1rem;
-  background: var(--bg-elev);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  background: transparent;
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: 0.4rem;
   color: var(--text);
   font: inherit;
   transition: all var(--transition);
@@ -263,6 +263,4 @@ useSeo(() => ({
   gap: 0.35rem;
   color: var(--text-muted);
 }
-.cur { color: var(--accent); font-weight: 700; font-size: 1.1rem; }
-.sep { color: var(--text-soft); }
 </style>

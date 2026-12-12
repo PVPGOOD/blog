@@ -90,13 +90,14 @@ async function save() {
   if (saving.value) return
   error.value = ''
   fieldErrors.value = {}
-  if (!form.value.heroTitle.trim()) { error.value = '首页标语不能为空'; return }
   if (!basics.value.siteTitle.trim() || !basics.value.authorName.trim()) { error.value = '站点名称和作者不能为空'; return }
 
   saving.value = true
   try {
     const payload: SiteProfileInput = {
       ...form.value,
+      heroTitle: form.value.heroTitle.trim(),
+      heroSubtitle: form.value.heroSubtitle.trim(),
       avatarUrl: form.value.avatarUrl?.trim() || null,
       footerNote: form.value.footerNote?.trim() || null,
       socialLinks: form.value.socialLinks.filter((l) => l.name.trim() || l.url.trim().replace(/^https?:\/\/$/, '')),
@@ -175,13 +176,29 @@ async function save() {
       </div>
     </section>
 
+    <section v-if="form.commentsEnabled !== undefined && form.guestbookEnabled !== undefined" class="card">
+      <h2>评论与留言</h2>
+      <p class="hint">关闭后，访客不能查看或参与。已保存的评论和留言会保留，重新开启后恢复显示。</p>
+      <div class="grid">
+        <label class="discussion-option">
+          <input v-model="form.commentsEnabled" type="checkbox" />
+          启用文章评论区
+        </label>
+        <label class="discussion-option">
+          <input v-model="form.guestbookEnabled" type="checkbox" />
+          启用留言板
+        </label>
+      </div>
+    </section>
+
     <!-- 首页标语 -->
     <section class="card">
       <h2>首页标语</h2>
+      <p class="hint">大标题和副标题都留空时，首页会直接显示「最近文章」。</p>
       <div class="grid">
         <label class="field wide">
           <span>大标题</span>
-          <input v-model="form.heroTitle" maxlength="120" />
+          <input v-model="form.heroTitle" maxlength="120" placeholder="留空则不显示" />
           <small v-if="fieldError('heroTitle')" class="field-err">{{ fieldError('heroTitle') }}</small>
         </label>
         <label class="field wide">
@@ -224,17 +241,7 @@ async function save() {
         <h2>系列</h2>
         <button class="op" type="button" :disabled="form.series.length >= 30" @click="addSeries">+ 添加</button>
       </div>
-      <p class="hint">首页「系列」区块与分类页、归档页的筛选顺序。「分类」需与文章的分类名一致。</p>
-      <div class="grid">
-        <label class="field">
-          <span>区块标题</span>
-          <input v-model="form.seriesTitle" maxlength="60" />
-        </label>
-        <label class="field">
-          <span>区块说明</span>
-          <input v-model="form.seriesSubtitle" maxlength="200" />
-        </label>
-      </div>
+      <p class="hint">设置分类页和归档页的系列顺序。「分类」需与文章的分类名一致。</p>
 
       <datalist id="category-options">
         <option v-for="c in categories" :key="c" :value="c" />
@@ -322,7 +329,7 @@ async function save() {
   font-family: var(--font-display); font-size: 0.72rem; letter-spacing: 0.04em;
   color: var(--text-soft); text-transform: uppercase;
 }
-input, textarea, .select {
+input:not([type='checkbox']), textarea, .select {
   width: 100%;
   padding: 0.5rem 0.7rem;
   background: var(--bg-elev-strong);
@@ -334,8 +341,11 @@ input, textarea, .select {
   min-width: 0;
 }
 textarea { resize: vertical; }
-input:focus, textarea:focus, .select:focus { outline: none; border-color: var(--accent); }
+input:not([type='checkbox']):focus, textarea:focus, .select:focus { outline: none; border-color: var(--accent); }
 .field-err { color: var(--danger); font-size: 0.74rem; }
+
+.discussion-option { display: flex; align-items: center; gap: 0.5rem; }
+.discussion-option input { accent-color: var(--accent); }
 
 .avatar-preview { display: flex; align-items: flex-end; min-height: 2.4rem; }
 .avatar-preview img { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; border: 1px solid var(--border); }

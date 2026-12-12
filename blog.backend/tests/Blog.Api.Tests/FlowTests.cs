@@ -375,6 +375,67 @@ public class FlowTests(BlogApiFactory factory)
         Assert.Equal("博客的关键词索引", seo.GetProperty("description").GetString());
 
         Assert.Equal((HttpStatusCode)412, (await Put(new { heroTitle = "过期版本" }, etag)).StatusCode);
+
+        var cleared = await Put(new { heroTitle = "", heroSubtitle = "" }, ok.Headers.ETag!.Tag);
+        Assert.Equal(HttpStatusCode.OK, cleared.StatusCode);
+        var withoutSlogan = await Json(await browser.GetAsync("/api/site/profile"));
+        Assert.Equal("", withoutSlogan.GetProperty("heroTitle").GetString());
+        Assert.Equal("", withoutSlogan.GetProperty("heroSubtitle").GetString());
+    }
+
+    [Fact]
+    public async Task Discussion_switches_are_independent_and_keep_existing_entries()
+    {
+        const string profilePath = "/api/admin/site/profile";
+        const string postScope = "post:discussion-switches";
+        const string guestScope = "guestbook";
+        await PublishAsync("discussion-switches");
+        var visitor = factory.CreateBrowser();
+        var admin = factory.Admin;
+
+        Task<HttpResponseMessage> List(string scope) => visitor.GetAsync($"/api/comments?scope={scope}");
+        Task<HttpResponseMessage> Create(string scope) => visitor.PostAsJsonAsync("/api/comments",
+            new { scope, guestName = "读者", contentMd = "谢谢分享。" });
+
+        async Task SetAsync(bool? commentsEnabled, bool? guestbookEnabled)
+        {
+            var current = await admin.GetAsync(profilePath);
+            var body = System.Text.Json.Nodes.JsonNode.Parse(await current.Content.ReadAsStringAsync())!.AsObject();
+            body.Remove("commentsEnabled");
+            body.Remove("guestbookEnabled");
+            if (commentsEnabled is { } comments) body["commentsEnabled"] = comments;
+            if (guestbookEnabled is { } guestbook) body["guestbookEnabled"] = guestbook;
+            using var request = new HttpRequestMessage(HttpMethod.Put, profilePath) { Content = JsonContent.Create(body) };
+            request.Headers.IfMatch.Add(current.Headers.ETag!);
+            Assert.Equal(HttpStatusCode.OK, (await admin.SendAsync(request)).StatusCode);
+        }
+
+        var existing = await Create(guestScope);
+        Assert.Equal(HttpStatusCode.Created, existing.StatusCode);
+        var id = (await Json(existing)).GetProperty("id").GetGuid();
+        try
+        {
+            await SetAsync(null, false);
+            Assert.Equal(HttpStatusCode.Forbidden, (await List(guestScope)).StatusCode);
+            Assert.Equal("comments.closed", (await Json(await Create(guestScope))).GetProperty("code").GetString());
+            Assert.Equal(HttpStatusCode.Forbidden,
+                (await visitor.PostAsJsonAsync($"/api/comments/{id}/votes", new { vote = "like" })).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await List(postScope)).StatusCode);
+
+            await SetAsync(false, null);
+            Assert.Equal(HttpStatusCode.Forbidden, (await List(postScope)).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await Create(postScope)).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await List(guestScope)).StatusCode);
+
+            await SetAsync(null, true);
+            var reopened = await Json(await List(guestScope));
+            Assert.Contains(reopened.GetProperty("items").EnumerateArray(), item => item.GetProperty("id").GetGuid() == id);
+            Assert.Equal(HttpStatusCode.Forbidden, (await List(postScope)).StatusCode);
+        }
+        finally
+        {
+            await SetAsync(true, true);
+        }
     }
 
     [Fact]
@@ -394,6 +455,31 @@ public class FlowTests(BlogApiFactory factory)
             var response = await factory.Admin.GetAsync($"/api/admin/analytics/{report}?days=30&limit=10");
             Assert.True(response.StatusCode == HttpStatusCode.OK, $"{report}: {(int)response.StatusCode} {await response.Content.ReadAsStringAsync()}");
         }
+    }
+
+    [Fact]
+    public async Task Analytics_deduplicates_concurrent_tabs_but_keeps_same_network_browsers_separate()
+    {
+        using var browser = factory.CreateBrowser();
+        browser.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Linux; Android 14; Pixel 8) Chrome/140.0 Mobile Safari/537.36");
+        var path = $"/analytics-dedup-{Guid.NewGuid():N}";
+
+        async Task<JsonElement> TrackAsync(string visitorId)
+        {
+            using var response = await browser.PostAsJsonAsync("/api/analytics/page-views", new { path, visitorId });
+            Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
+            return await Json(response);
+        }
+
+        var first = $"c:{Guid.NewGuid():N}";
+        var sameBrowser = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => TrackAsync(first)));
+        Assert.Single(sameBrowser, row => row.GetProperty("recorded").GetBoolean());
+        Assert.Single(sameBrowser, row => row.GetProperty("unique").GetBoolean());
+
+        var anotherBrowser = await TrackAsync($"c:{Guid.NewGuid():N}");
+        Assert.True(anotherBrowser.GetProperty("unique").GetBoolean());
+        var invalid = await TrackAsync("c:not-a-browser-id");
+        Assert.False(invalid.GetProperty("recorded").GetBoolean());
     }
 
     [Fact]

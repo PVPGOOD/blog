@@ -20,13 +20,13 @@ const {
   prev, next,
   settings,
   items, activeId, scrollTo,
-  progress, totalWords, readWords,
+  progress,
 } = usePostView(bodyEl, props.previewPost ? () => props.previewPost : undefined)
 
 const cover = computed(() => {
   const url = post.value?.coverImageUrl
   if (!props.previewOrigin || !url) return url
-  return safeImageSrc(previewMediaUrl(url, props.previewOrigin))
+  return safeImageSrc(props.previewPost?.imageSources?.[url] ?? previewMediaUrl(url, props.previewOrigin))
 })
 
 watch(
@@ -46,14 +46,13 @@ onUnmounted(() => {
     class="post reader-scope fade-up"
     :data-reading-style="settings.readingStyle"
   >
-    <div class="post-grid">
       <div class="post-narrow">
         <RouterLink to="/posts" class="back">
-          <Icon name="arrow-left" :size="14" /> All posts
+          <Icon name="arrow-left" :size="14" /> 所有文章
         </RouterLink>
 
         <header class="post-head">
-          <div class="kicker">
+          <div v-if="post.category || post.featured" class="kicker">
             <RouterLink
               v-if="post.category"
               :to="`/categories/${encodeURIComponent(post.category)}`"
@@ -86,7 +85,7 @@ onUnmounted(() => {
             <span class="meta">
               <span class="dot-sep">·</span>
               <Icon name="clock" :size="14" />
-              {{ post.readingTime }} min read
+              约 {{ post.readingTime }} 分钟
             </span>
             <span v-if="typeof post.viewCount === 'number'" class="meta">
               <span class="dot-sep">·</span>
@@ -104,6 +103,16 @@ onUnmounted(() => {
           </div>
         </header>
 
+        <Toc
+          v-if="settings.tocMode !== 'hidden' && items.length"
+          :key="post.slug"
+          :mode="settings.tocMode"
+          :items="items"
+          :active-id="activeId"
+          :progress="progress"
+          @jump="scrollTo"
+        />
+
         <figure v-if="cover" class="post-cover">
           <img decoding="async" :src="cover" :alt="post.title" :referrerpolicy="previewPost ? 'no-referrer' : undefined" />
         </figure>
@@ -111,7 +120,8 @@ onUnmounted(() => {
         <hr class="hr-dashed" />
 
         <div ref="bodyEl">
-          <MarkdownRenderer class="article-body" :source="post.content" :preview-origin="previewOrigin" />
+          <MarkdownRenderer class="article-body" :source="post.content" :preview-origin="previewOrigin"
+            :preview-images="previewPost?.imageSources" />
         </div>
 
         <footer class="post-foot">
@@ -153,28 +163,13 @@ onUnmounted(() => {
           </RouterLink>
         </nav>
 
-        <div v-if="!previewPost" class="discussion-divider" aria-hidden="true">
-          <span>DISCUSSION</span>
-        </div>
-
-        <!-- 评论区 -->
-        <Comments v-if="!previewPost" :slug="post.slug" />
+        <template v-if="site.commentsEnabled && !previewPost">
+          <div class="discussion-divider" aria-hidden="true">
+            <span>DISCUSSION</span>
+          </div>
+          <Comments :slug="post.slug" />
+        </template>
       </div>
-
-      <!-- 右侧粘性侧栏：随滚动跟随 -->
-      <aside class="post-aside">
-        <div class="post-aside-inner">
-          <Toc
-            :items="items"
-            :active-id="activeId"
-            :progress="progress"
-            :total-words="totalWords"
-            :read-words="readWords"
-            @jump="scrollTo"
-          />
-        </div>
-      </aside>
-    </div>
   </article>
 
   <div v-else-if="loading" class="not-found glass">

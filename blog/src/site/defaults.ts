@@ -17,8 +17,6 @@ export const DEFAULT_PROFILE: SiteProfileDto = {
   heroSubtitle: '技术、阅读和偶尔的随想。',
   socialLinks: [
     { name: 'GitHub', url: 'https://github.com/', icon: 'github' },
-    { name: 'Twitter / X', url: 'https://x.com/', icon: 'twitter' },
-    { name: 'LinkedIn', url: 'https://linkedin.com/', icon: 'linkedin' },
     { name: 'Email', url: 'mailto:hi@example.com', icon: 'mail' },
   ],
   seriesTitle: '持续维护的系列',

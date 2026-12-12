@@ -21,6 +21,8 @@ internal sealed record RepositorySettings(
     DateTimeOffset? LastWebhookAt)
 {
     public GiteaEndpoint Endpoint => new(GiteaUrl, Token);
+    // 沿用既有地址字段，GitHub.com 用固定站点地址区分；原有 Gitea 连接不需要迁移。
+    public bool IsGitHub => GitHubClient.IsGitHub(GiteaUrl);
 }
 
 /// <summary>content.repository 单行表的读写；令牌与 Webhook 密钥经 <see cref="ISecretProtector"/> 加密落库。</summary>

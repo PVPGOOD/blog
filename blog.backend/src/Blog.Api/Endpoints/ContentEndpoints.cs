@@ -18,26 +18,26 @@ public sealed record LockPostBody([property: UserText(Max = 200)] string? Reason
 
 public sealed record ConnectRepositoryBody(
     [property: HttpUrl, System.ComponentModel.DataAnnotations.Required] string GiteaUrl,
-    [property: NotUserText("Gitea 访问令牌"), System.ComponentModel.DataAnnotations.Required, MaxSize(512)] string Token,
-    [property: NotUserText("Gitea 用户或组织名"), MaxSize(100)] string? Owner,
+    [property: NotUserText("仓库访问令牌"), System.ComponentModel.DataAnnotations.Required, MaxSize(512)] string Token,
+    [property: NotUserText("仓库用户或组织名"), MaxSize(100)] string? Owner,
     [property: NotUserText("仓库名"), System.ComponentModel.DataAnnotations.Required, MaxSize(100)] string Name,
     bool Private,
     [property: NotUserText("分支名"), MaxSize(100)] string? Branch,
-    [property: HttpUrl, System.ComponentModel.DataAnnotations.Required] string WebhookBaseUrl) : IRequestBody;
+    [property: HttpUrl] string? WebhookBaseUrl) : IRequestBody;
 
 public sealed record ReplaceTokenBody(
-    [property: NotUserText("Gitea 访问令牌"), System.ComponentModel.DataAnnotations.Required, MaxSize(512)] string Token) : IRequestBody;
+    [property: NotUserText("仓库访问令牌"), System.ComponentModel.DataAnnotations.Required, MaxSize(512)] string Token) : IRequestBody;
 
 public sealed record RepairWebhookBody([property: HttpUrl] string? WebhookBaseUrl) : IRequestBody;
 
 public sealed record PostListItem(
     Guid Id, string Slug, string Title, string? Subtitle, string Summary, string? Category, IReadOnlyList<string> Tags,
     bool Featured, int ReadingMinutes, string? CoverImageUrl, DateTimeOffset? PublishedAt, DateTimeOffset UpdatedAt, int ViewCount,
-    DateTimeOffset CreatedAt)
+    DateTimeOffset CreatedAt, int CharacterCount)
 {
     public static PostListItem From(PostSummary s, int views)
         => new(s.Id, s.Slug, s.Title, s.Subtitle, s.Summary, s.Category, s.Tags, s.Featured, s.ReadingMinutes, s.CoverImageUrl, s.PublishedAt, s.UpdatedAt, views,
-            s.CreatedAt);
+             s.CreatedAt, s.CharacterCount);
 }
 
 /// <summary>

@@ -4,13 +4,14 @@ using System.IO.Compression;
 namespace Blog.Modules.Content.Sync;
 
 /// <summary>
-/// 内容仓库某个提交的全部文件（Gitea 归档 tar.gz 解压到内存）。
+/// 内容仓库某个提交的全部文件（tar.gz 归档解压到内存）。
 /// 路径统一为不带顶层目录的 <c>posts/xxx.md</c> 形式，区分大小写。
 /// </summary>
 internal sealed class ContentArchive
 {
     public const int MaxFiles = 5000;
     public const long MaxFileBytes = 20L * 1024 * 1024;
+    private const long MaxDownloadBytes = 200L * 1024 * 1024;
 
     private readonly Dictionary<string, byte[]> _files;
     private readonly ILookup<string, string> _byFileName;
@@ -34,7 +35,25 @@ internal sealed class ContentArchive
         return matches.Count == 1 ? matches[0] : null;
     }
 
-    /// <summary>解压 Gitea 归档：去掉顶层的「仓库名/」目录，只保留普通文件。</summary>
+    public static async Task<byte[]> ReadDownloadAsync(HttpContent content, CancellationToken ct)
+    {
+        if (content.Headers.ContentLength is > MaxDownloadBytes)
+            throw new InvalidDataException($"仓库归档超过 {MaxDownloadBytes / 1024 / 1024} MB");
+
+        await using var stream = await content.ReadAsStreamAsync(ct);
+        using var buffer = new MemoryStream();
+        var chunk = new byte[81920];
+        int read;
+        while ((read = await stream.ReadAsync(chunk, ct)) > 0)
+        {
+            if (buffer.Length + read > MaxDownloadBytes)
+                throw new InvalidDataException($"仓库归档超过 {MaxDownloadBytes / 1024 / 1024} MB");
+            buffer.Write(chunk, 0, read);
+        }
+        return buffer.ToArray();
+    }
+
+    /// <summary>解压归档：去掉顶层目录，只保留普通文件。</summary>
     public static ContentArchive FromTarGz(byte[] archive)
     {
         var files = new Dictionary<string, byte[]>(StringComparer.Ordinal);

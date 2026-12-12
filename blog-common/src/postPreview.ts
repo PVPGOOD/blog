@@ -11,6 +11,7 @@ export interface PreviewPost {
   readingTime: number
   coverImageUrl?: string
   content: string
+  imageSources?: Record<string, string>
 }
 
 export const postPreviewPath = '/preview/post'

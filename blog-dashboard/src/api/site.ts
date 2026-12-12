@@ -63,6 +63,8 @@ export interface SiteProfileDto {
   pages: PageCopy[]
   blocks: TextBlock[]
   postsPerPage: number
+  commentsEnabled?: boolean
+  guestbookEnabled?: boolean
   updatedAt: string
   version: number
 }
@@ -94,6 +96,7 @@ export function profileBasics(p: SiteProfileDto): SiteProfileInput {
     avatarUrl: p.avatarUrl, heroTitle: p.heroTitle, heroSubtitle: p.heroSubtitle,
     socialLinks: p.socialLinks.map((l) => ({ ...l })), seriesTitle: p.seriesTitle, seriesSubtitle: p.seriesSubtitle,
     series: p.series.map((s) => ({ ...s })), aboutSubtitle: p.aboutSubtitle, footerNote: p.footerNote,
+    commentsEnabled: p.commentsEnabled, guestbookEnabled: p.guestbookEnabled,
   }
 }
 

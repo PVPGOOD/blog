@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { applyRepositoryTemplate, connectContentRepository, disconnectContentRepository, fetchContentRepository, fetchSyncRuns, repairRepositoryWebhook, replaceRepositoryToken, syncContentNow, type ConnectRepositoryResult, type ContentRepository, type SyncRun, type SyncTrigger } from '@/api/content'
+import { applyRepositoryTemplate, connectContentRepository, disconnectContentRepository, fetchContentRepository, fetchSyncRuns, GITHUB_REPOSITORY_URL, repairRepositoryWebhook, replaceRepositoryToken, syncContentNow, type ConnectRepositoryResult, type ContentRepository, type SyncRun, type SyncTrigger } from '@/api/content'
 import { ApiError, formatApiError } from '@/api/http'
 import { Icon } from '@blog/common/components'
 
 /**
- * 内容仓库：文章写在 Gitea 仓库里（推荐 Obsidian），推送后由 博客后端同步上线。
+ * 内容仓库：推送后由博客后端从 Gitea 或 GitHub 同步。
  *
- *   未连接 → 三步向导：Gitea 与令牌 → 仓库 → Webhook 与确认；后端会创建仓库、写入模板、配置 Webhook 并立即同步
+ *   未连接 → 选择平台与令牌 → 选择仓库与分支 → 确认并同步
  *   已连接 → 仓库信息、克隆地址、Webhook 状态、立即同步、维护操作（修复 Webhook / 补充模板 / 更换令牌 / 断开）、同步记录
  *
  * ?welcome=1：从初始化页创建管理员后进入，作为初始化的第 2 步（可跳过）。
@@ -42,6 +42,16 @@ const DEFAULT_GITEA = (import.meta.env.VITE_GITEA_URL as string | undefined) || 
 const DEFAULT_WEBHOOK = (import.meta.env.VITE_WEBHOOK_BASE_URL as string | undefined) || 'https://v1.pvpgood.com'
 
 const step = ref<1 | 2 | 3>(1)
+const provider = ref<'gitea' | 'github'>('gitea')
+const useGitHub = computed(() => provider.value === 'github')
+const repoIsGitHub = computed(() => repo.value?.giteaUrl === GITHUB_REPOSITORY_URL)
+const githubRepositoryUrl = ref('')
+const githubRepository = computed(() => {
+  const match = /^https:\/\/github\.com\/([a-z0-9][a-z0-9-]{0,38})\/([a-z0-9_.-]{1,104})\/?$/i.exec(githubRepositoryUrl.value.trim())
+  if (!match) return null
+  const name = match[2].replace(/\.git$/i, '')
+  return name.length && name.length <= 100 && name !== '.' && name !== '..' ? { owner: match[1], name } : null
+})
 const form = reactive({
   giteaUrl: DEFAULT_GITEA,
   token: '',
@@ -59,18 +69,30 @@ const connected = ref<ConnectRepositoryResult | null>(null)
 const isHttpUrl = (value: string) => /^https?:\/\/[^\s/]+/i.test(value.trim())
 const giteaBase = computed(() => form.giteaUrl.trim().replace(/\/+$/, ''))
 const tokenPage = computed(() => (isHttpUrl(form.giteaUrl) ? `${giteaBase.value}/user/settings/applications` : ''))
-const repoPreview = computed(() => `${form.owner.trim() || '令牌所属用户'}/${form.name.trim() || '…'}`)
+const repoPreview = computed(() => useGitHub.value
+  ? githubRepository.value ? `${githubRepository.value.owner}/${githubRepository.value.name}` : '—'
+  : `${form.owner.trim() || '令牌所属用户'}/${form.name.trim() || '…'}`)
 const webhookPreview = computed(() => `${form.webhookBaseUrl.trim().replace(/\/+$/, '')}/api/hooks/content`)
+
+function changeProvider() {
+  form.token = ''
+  stepError.value = ''
+  fieldErrors.value = {}
+}
 
 function next() {
   stepError.value = ''
   if (step.value === 1) {
-    if (!isHttpUrl(form.giteaUrl)) return (stepError.value = '请填写 Gitea 地址，例如 https://git.example.com')
-    if (!form.token.trim()) return (stepError.value = '请填写 Gitea 访问令牌')
+    if (!useGitHub.value && !isHttpUrl(form.giteaUrl)) return (stepError.value = '请填写 Gitea 地址，例如 https://git.example.com')
+    if (!form.token.trim()) return (stepError.value = '请填写仓库访问令牌')
     step.value = 2
   } else if (step.value === 2) {
-    if (!/^[A-Za-z0-9_.-]{1,100}$/.test(form.name.trim())) return (stepError.value = '仓库名只能包含字母、数字、-、_、.')
-    if (form.owner.trim() && !/^[A-Za-z0-9_.-]{1,100}$/.test(form.owner.trim())) return (stepError.value = '所有者名称不合法')
+    if (useGitHub.value) {
+      if (!githubRepository.value) return (stepError.value = '请填写 GitHub 仓库地址，例如 https://github.com/owner/blog-content')
+    } else {
+      if (!/^[A-Za-z0-9_.-]{1,100}$/.test(form.name.trim())) return (stepError.value = '仓库名只能包含字母、数字、-、_、.')
+      if (form.owner.trim() && !/^[A-Za-z0-9_.-]{1,100}$/.test(form.owner.trim())) return (stepError.value = '所有者名称不合法')
+    }
     if (form.branch.trim() && !/^[A-Za-z0-9_./-]{1,100}$/.test(form.branch.trim())) return (stepError.value = '分支名不合法')
     step.value = 3
   }
@@ -85,11 +107,17 @@ async function connect() {
   if (connecting.value) return
   stepError.value = ''
   fieldErrors.value = {}
-  if (!isHttpUrl(form.webhookBaseUrl)) return (stepError.value = '请填写 Webhook 回调地址，例如 https://api.example.com')
+  if (useGitHub.value && !githubRepository.value) return (stepError.value = '请返回上一步检查 GitHub 仓库地址')
+  if (!useGitHub.value && !isHttpUrl(form.webhookBaseUrl)) return (stepError.value = '请填写 Webhook 回调地址，例如 https://api.example.com')
 
   connecting.value = true
   try {
-    connected.value = await connectContentRepository({ ...form, giteaUrl: giteaBase.value })
+    connected.value = await connectContentRepository({
+      ...form,
+      ...(useGitHub.value ? githubRepository.value : null),
+      giteaUrl: useGitHub.value ? GITHUB_REPOSITORY_URL : giteaBase.value,
+      webhookBaseUrl: useGitHub.value ? undefined : form.webhookBaseUrl,
+    })
     form.token = ''
     repo.value = connected.value.repository
     runs.value = await fetchSyncRuns(20)
@@ -103,7 +131,8 @@ async function connect() {
 
 function connectErrorText(e: unknown): string {
   if (e instanceof ApiError) {
-    if (e.code === 'content.invalid-token') return 'Gitea 令牌无效或已过期，请回到第 1 步检查'
+    if (e.code === 'content.invalid-token') return '仓库访问令牌无效或已过期，请回到第 1 步检查'
+    if (e.code?.startsWith('content.github-')) return e.message
     if (e.code === 'content.repository-create-forbidden' || e.code === 'content.repository-not-admin' || e.code === 'content.gitea-forbidden')
       return `${e.message}（回到第 1 步换一个权限足够的令牌）`
   }
@@ -176,7 +205,8 @@ const saveToken = () => {
 
 async function disconnect() {
   if (!repo.value) return
-  if (!confirm(`断开与 ${repo.value.owner}/${repo.value.name} 的连接？\n\n会删除仓库上的 Webhook 和后端保存的令牌；已同步的文章保留，Gitea 上的仓库不会被删除。`)) return
+  const removed = repoIsGitHub.value ? '后端保存的令牌' : '仓库上的 Webhook 和后端保存的令牌'
+  if (!confirm(`断开与 ${repo.value.owner}/${repo.value.name} 的连接？\n\n会删除${removed}；已同步的文章与远端仓库会保留。`)) return
   await run('disconnect', disconnectContentRepository, () => {
     repo.value = null
     runs.value = []
@@ -226,8 +256,8 @@ function issueWhere(i: { path: string | null; field: string | null }) {
   <header class="head">
     <h1 class="title">内容仓库</h1>
     <p class="muted">
-      文章写在 Gitea 仓库里（推荐用 Obsidian），推送到分支后几秒内自动同步上线。
-      这里负责连接仓库、查看同步结果；文章本身不在后台编辑。
+      推送到 Gitea 或 GitHub 内容仓库后，博客同步指定分支的文章。
+      这里管理仓库和同步记录。GitHub 文章可在「文章」中编辑。
     </p>
   </header>
 
@@ -241,8 +271,8 @@ function issueWhere(i: { path: string | null; field: string | null }) {
     <dl class="kv">
       <dt>仓库</dt>
       <dd><a :href="connected.repository.webUrl" target="_blank" rel="noopener">{{ connected.repository.owner }}/{{ connected.repository.name }}</a> · {{ connected.repository.branch }}</dd>
-      <dt>模板文件</dt>
-      <dd>
+      <dt v-if="!repoIsGitHub">模板文件</dt>
+      <dd v-if="!repoIsGitHub">
         <template v-if="connected.templateFilesAdded.length">
           写入 {{ connected.templateFilesAdded.length }} 个
           <details class="files">
@@ -252,8 +282,9 @@ function issueWhere(i: { path: string | null; field: string | null }) {
         </template>
         <span v-else class="dim">都已存在，未改动</span>
       </dd>
-      <dt>Webhook</dt>
-      <dd><code>{{ connected.repository.webhook?.url }}</code></dd>
+      <dt>同步方式</dt>
+      <dd v-if="repoIsGitHub">每 5 分钟检查一次，也可以立即同步</dd>
+      <dd v-else>Webhook · <code>{{ connected.repository.webhook?.url }}</code></dd>
       <dt>首次同步</dt>
       <dd v-if="connected.repository.lastSync">
         <span class="badge" :data-outcome="connected.repository.lastSync.outcome">{{ connected.repository.lastSync.outcome === 'succeeded' ? '成功' : '失败' }}</span>
@@ -269,14 +300,15 @@ function issueWhere(i: { path: string | null; field: string | null }) {
       <h3>接下来：在电脑上用 Obsidian 写作</h3>
       <ol>
         <li>
-          克隆仓库（私有仓库会要求输入 Gitea 用户名和密码 / 令牌）：
+          克隆仓库（私有仓库需要配置 Git 凭据）：
           <div class="copy-box">
             <code>git clone {{ connected.repository.cloneUrl }}</code>
             <button class="op" type="button" @click="copy(`git clone ${connected.repository.cloneUrl}`)"><Icon name="copy" :size="12" /> 复制</button>
           </div>
         </li>
         <li>Obsidian →「打开本地仓库」→ 选择克隆下来的文件夹，提示信任插件时选择信任。</li>
-        <li>命令面板 →「Blog: 新建文章」开始写；写完取消勾选 <code>draft</code>，用 Git 插件「Commit-and-sync」推送即可发布。</li>
+        <li v-if="repoIsGitHub">将带有 front matter 的 Markdown 放到 <code>posts/</code> 下，提交并推送到已连接分支。</li>
+        <li v-else>命令面板 →「Blog: 新建文章」开始写；写完取消勾选 <code>draft</code>，用 Git 插件「Commit-and-sync」推送即可发布。</li>
       </ol>
     </div>
 
@@ -294,15 +326,22 @@ function issueWhere(i: { path: string | null; field: string | null }) {
     </p>
 
     <ol class="steps" aria-label="步骤">
-      <li :class="{ active: step === 1, done: step > 1 }"><span>1</span> Gitea 与令牌</li>
+      <li :class="{ active: step === 1, done: step > 1 }"><span>1</span> 平台与令牌</li>
       <li :class="{ active: step === 2, done: step > 2 }"><span>2</span> 仓库</li>
-      <li :class="{ active: step === 3 }"><span>3</span> Webhook 与确认</li>
+      <li :class="{ active: step === 3 }"><span>3</span> {{ useGitHub ? '确认连接' : 'Webhook 与确认' }}</li>
     </ol>
 
     <form class="card wizard" @submit.prevent="step === 3 ? connect() : next()">
       <!-- 第 1 步 -->
       <template v-if="step === 1">
         <div class="field">
+          <label for="repo-provider">仓库平台</label>
+          <select id="repo-provider" v-model="provider" @change="changeProvider">
+            <option value="gitea">Gitea</option>
+            <option value="github">GitHub.com</option>
+          </select>
+        </div>
+        <div v-if="!useGitHub" class="field">
           <label for="gitea-url">Gitea 地址</label>
           <input id="gitea-url" v-model="form.giteaUrl" type="url" placeholder="https://git.example.com" autocomplete="off" />
           <small class="hint">后端要能访问这个地址（它会从这里读取文章）。</small>
@@ -310,10 +349,14 @@ function issueWhere(i: { path: string | null; field: string | null }) {
         </div>
         <div class="field">
           <label for="gitea-token">访问令牌</label>
-          <input id="gitea-token" v-model="form.token" type="password" autocomplete="off" spellcheck="false" placeholder="粘贴 Gitea 访问令牌" />
+          <input id="gitea-token" v-model="form.token" type="password" autocomplete="off" spellcheck="false" placeholder="粘贴仓库访问令牌" />
           <small v-if="fieldErrors.token" class="field-err">{{ fieldErrors.token[0] }}</small>
         </div>
-        <div class="tip">
+        <div v-if="useGitHub" class="tip">
+          <p>在 <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub 创建细粒度访问令牌</a>，选择已有仓库并授予 <code>Contents: Read-only</code>。</p>
+          <p class="dim">支持私有仓库。令牌加密保存在后端。</p>
+        </div>
+        <div v-else class="tip">
           <p>
             在 Gitea
             <a v-if="tokenPage" :href="tokenPage" target="_blank" rel="noopener">设置 → 应用 → 生成令牌 <Icon name="external" :size="11" /></a>
@@ -329,7 +372,12 @@ function issueWhere(i: { path: string | null; field: string | null }) {
 
       <!-- 第 2 步 -->
       <template v-else-if="step === 2">
-        <div class="grid2">
+        <div v-if="useGitHub" class="field">
+          <label for="github-repo-url">GitHub 仓库地址</label>
+          <input id="github-repo-url" v-model="githubRepositoryUrl" type="url" placeholder="https://github.com/owner/blog-content" autocomplete="off" spellcheck="false" />
+          <small class="hint">粘贴仓库首页或 HTTPS 克隆地址。连接后会立即拉取文章。</small>
+        </div>
+        <div v-else class="grid2">
           <div class="field">
             <label for="repo-owner">所有者（可选）</label>
             <input id="repo-owner" v-model="form.owner" maxlength="100" placeholder="留空 = 令牌所属用户" autocomplete="off" />
@@ -343,14 +391,17 @@ function issueWhere(i: { path: string | null; field: string | null }) {
         <div class="grid2">
           <div class="field">
             <label for="repo-branch">分支（可选）</label>
-            <input id="repo-branch" v-model="form.branch" maxlength="100" placeholder="留空 = 默认分支（新仓库为 main）" autocomplete="off" />
+            <input id="repo-branch" v-model="form.branch" maxlength="100" :placeholder="useGitHub ? '留空 = 使用仓库默认分支' : '留空 = 默认分支（新仓库为 main）'" autocomplete="off" />
           </div>
-          <label class="check">
+          <label v-if="!useGitHub" class="check">
             <input v-model="form.private" type="checkbox" />
             <span>设为私有仓库（仅新建时生效）</span>
           </label>
         </div>
-        <div class="tip">
+        <div v-if="useGitHub" class="tip">
+          <p>请选择已初始化的仓库。博客只读取指定分支；用有写入权限的 Git 凭据提交文章。</p>
+        </div>
+        <div v-else class="tip">
           <p><strong>仓库不存在</strong>：自动创建，并写入 README、文章模板、示例草稿和预置的 Obsidian 配置（含 Git、Blog 插件）。</p>
           <p><strong>仓库已存在</strong>：只补充缺失的模板文件，不会覆盖已有内容；仓库里已有文章时不写示例文章。</p>
         </div>
@@ -358,7 +409,7 @@ function issueWhere(i: { path: string | null; field: string | null }) {
 
       <!-- 第 3 步 -->
       <template v-else>
-        <div class="field">
+        <div v-if="!useGitHub" class="field">
           <label for="webhook-base">Webhook 回调地址（后端的公网地址）</label>
           <input id="webhook-base" v-model="form.webhookBaseUrl" type="url" placeholder="https://v1.example.com" autocomplete="off" />
           <small class="hint">Gitea 推送后会通知 <code>{{ webhookPreview }}</code>，所以这个地址需要 Gitea 能访问到。没配通也没关系，后端每 5 分钟会自动检查一次。</small>
@@ -366,13 +417,15 @@ function issueWhere(i: { path: string | null; field: string | null }) {
         </div>
 
         <dl class="kv summary">
-          <dt>Gitea</dt><dd>{{ giteaBase }}</dd>
-          <dt>仓库</dt><dd>{{ repoPreview }}{{ form.branch.trim() ? ` · ${form.branch.trim()}` : '' }}{{ form.private ? ' · 私有' : ' · 公开' }}</dd>
-          <dt>Webhook</dt><dd><code>{{ webhookPreview }}</code></dd>
+          <dt>平台</dt><dd>{{ useGitHub ? 'GitHub.com' : giteaBase }}</dd>
+          <dt>仓库</dt><dd>{{ repoPreview }}{{ form.branch.trim() ? ` · ${form.branch.trim()}` : '' }}{{ useGitHub ? '' : form.private ? ' · 私有' : ' · 公开' }}</dd>
+          <dt>同步方式</dt>
+          <dd v-if="useGitHub">每 5 分钟轮询，可手动同步</dd>
+          <dd v-else><code>{{ webhookPreview }}</code></dd>
         </dl>
 
         <ul v-if="connecting" class="progress">
-          <li>校验令牌 → 创建或读取仓库 → 写入模板 → 配置 Webhook → 首次同步…</li>
+          <li>{{ useGitHub ? '校验令牌 → 读取仓库 → 首次同步…' : '校验令牌 → 创建或读取仓库 → 写入模板 → 配置 Webhook → 首次同步…' }}</li>
         </ul>
       </template>
 
@@ -410,8 +463,9 @@ function issueWhere(i: { path: string | null; field: string | null }) {
       </div>
 
       <dl class="kv">
-        <dt>Webhook</dt>
-        <dd v-if="repo.webhook">
+        <dt>同步方式</dt>
+        <dd v-if="repoIsGitHub">GitHub · 每 5 分钟轮询，可手动同步</dd>
+        <dd v-else-if="repo.webhook">
           <code>{{ repo.webhook.url }}</code>
           <span class="dim">· {{ repo.webhook.lastReceivedAt ? `最近收到推送 ${fmtTime(repo.webhook.lastReceivedAt)}` : '尚未收到推送' }}</span>
         </dd>
@@ -431,19 +485,19 @@ function issueWhere(i: { path: string | null; field: string | null }) {
       <details class="maint">
         <summary>维护</summary>
         <div class="maint-body">
-          <div class="maint-row">
+          <div v-if="!repoIsGitHub" class="maint-row">
             <div>
               <strong>修复 Webhook</strong>
               <p class="dim">推送后没有自动同步、Webhook 被删除，或后端地址变了时使用；会生成新的签名密钥。</p>
             </div>
             <button class="op" type="button" :disabled="!!busy" @click="showWebhookForm = !showWebhookForm">修复</button>
           </div>
-          <form v-if="showWebhookForm" class="inline-form" @submit.prevent="repairWebhook">
+          <form v-if="!repoIsGitHub && showWebhookForm" class="inline-form" @submit.prevent="repairWebhook">
             <input v-model="webhookBase" type="url" placeholder="新的回调地址（留空 = 沿用当前地址）" />
             <button class="btn-primary sm" type="submit" :disabled="!!busy">{{ busy === 'webhook' ? '处理中…' : '重建 Webhook' }}</button>
           </form>
 
-          <div class="maint-row">
+          <div v-if="!repoIsGitHub" class="maint-row">
             <div>
               <strong>补充模板文件</strong>
               <p class="dim">把后端新版本带来的模板文件（如插件更新）补进仓库；已存在的文件不会被覆盖。</p>
@@ -459,14 +513,14 @@ function issueWhere(i: { path: string | null; field: string | null }) {
             <button class="op" type="button" :disabled="!!busy" @click="showTokenForm = !showTokenForm">更换</button>
           </div>
           <form v-if="showTokenForm" class="inline-form" @submit.prevent="saveToken">
-            <input v-model="newToken" type="password" autocomplete="off" spellcheck="false" placeholder="新的 Gitea 访问令牌" />
+            <input v-model="newToken" type="password" autocomplete="off" spellcheck="false" placeholder="新的仓库访问令牌" />
             <button class="btn-primary sm" type="submit" :disabled="!!busy">{{ busy === 'token' ? '验证中…' : '保存' }}</button>
           </form>
 
           <div class="maint-row">
             <div>
               <strong>断开连接</strong>
-              <p class="dim">删除 Webhook 与保存的令牌；已同步的文章保留，Gitea 上的仓库不受影响。</p>
+              <p class="dim">{{ repoIsGitHub ? '删除保存的令牌；已同步的文章和远端仓库保留。' : '删除 Webhook 与保存的令牌；已同步的文章和远端仓库保留。' }}</p>
             </div>
             <button class="op danger" type="button" :disabled="!!busy" @click="disconnect">断开</button>
           </div>

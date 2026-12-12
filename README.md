@@ -1,6 +1,6 @@
 # Blog
 
-博客代码的 monorepo。文章和附件继续保存在独立的 Gitea `blog-content` 仓库：Obsidian 写作 → Git push → Webhook → 后端同步到 PostgreSQL → 前台读取。
+博客代码的 monorepo。文章和附件保存在独立的 Gitea 或 GitHub 内容仓库（支持私有仓库）：Obsidian 写作 → Git push → 后端同步到 PostgreSQL → 前台读取。Gitea 可用 Webhook 即时同步；GitHub 支持轮询和手动同步。
 
 | 目录 | 用途 |
 | --- | --- |

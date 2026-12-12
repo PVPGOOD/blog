@@ -66,9 +66,9 @@ export const site = reactive({
   avatar: '',
   heroTitle: '',
   heroSubtitle: '',
+  commentsEnabled: false,
+  guestbookEnabled: null as boolean | null,
   socialLinks: [] as SocialLink[],
-  seriesTitle: '',
-  seriesSubtitle: '',
   series: [] as Series[],
   aboutSubtitle: '',
   footerNote: null as string | null,
@@ -94,8 +94,6 @@ function applyProfile(p: SiteProfileDto) {
     href: l.url,
     icon: SOCIAL_ICONS.has(l.icon as SocialLink['icon']) ? (l.icon as SocialLink['icon']) : 'link',
   }))
-  site.seriesTitle = p.seriesTitle
-  site.seriesSubtitle = p.seriesSubtitle
   site.series = p.series.map((s) => ({ key: s.category, name: s.name || s.category, description: s.description }))
   site.aboutSubtitle = p.aboutSubtitle
   site.footerNote = p.footerNote ?? null
@@ -143,6 +141,11 @@ export async function loadSite(): Promise<void> {
   if (profile.status === 'fulfilled') {
     next.profile = profile.value
     applyProfile(profile.value)
+    site.commentsEnabled = profile.value.commentsEnabled ?? true
+    site.guestbookEnabled = profile.value.guestbookEnabled ?? true
+  } else {
+    site.commentsEnabled = false
+    site.guestbookEnabled = false
   }
   if (info.status === 'fulfilled' || profile.status === 'fulfilled') {
     writeCache(next)

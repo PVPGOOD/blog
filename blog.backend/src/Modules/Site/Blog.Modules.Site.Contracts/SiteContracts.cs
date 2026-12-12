@@ -146,7 +146,9 @@ public sealed record SiteProfileView(
     IReadOnlyList<TextBlockView> Blocks,
     int PostsPerPage,
     DateTimeOffset UpdatedAt,
-    long Version)
+    long Version,
+    bool CommentsEnabled = true,
+    bool GuestbookEnabled = true)
 {
     /// <summary>取页面文案；视图总是包含全部已知键（缺失时由默认值补齐）。</summary>
     public PageCopy Page(string key) => Pages.FirstOrDefault(p => p.Key == key) ?? new PageCopy(key, key, string.Empty, null);
@@ -154,7 +156,7 @@ public sealed record SiteProfileView(
 
 /// <summary>
 /// 更新站点资料。社交链接与系列整体替换；Pages / Blocks 按键合并（只替换提交了的键）；
-/// PostsPerPage 为 null 时保持不变。
+/// PostsPerPage 和讨论区开关为 null 时保持不变。
 /// </summary>
 public sealed record UpdateSiteProfileCommand(
     string? AvatarUrl,
@@ -168,11 +170,14 @@ public sealed record UpdateSiteProfileCommand(
     string? FooterNote,
     IReadOnlyList<PageCopy>? Pages = null,
     IReadOnlyList<TextBlockInput>? Blocks = null,
-    int? PostsPerPage = null);
+    int? PostsPerPage = null,
+    bool? CommentsEnabled = null,
+    bool? GuestbookEnabled = null);
 
 public interface ISiteProfileService
 {
     Task<SiteProfileView> GetAsync(CancellationToken ct);
+    Task<bool> IsDiscussionEnabledAsync(bool guestbook, CancellationToken ct);
     Task<Result<SiteProfileView>> UpdateAsync(long? expectedVersion, UpdateSiteProfileCommand command, CancellationToken ct);
 }
 

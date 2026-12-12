@@ -10,7 +10,7 @@ const RANGE_DEFAULTS = {
   siteWeight: 400,
   articleSize: 17,
   articleWeight: 400,
-  readerWidth: 820,
+  readerWidth: 680,
 }
 
 function normalizeWeight(value: unknown): number {

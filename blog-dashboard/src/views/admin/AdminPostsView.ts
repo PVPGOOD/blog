@@ -64,13 +64,6 @@ export function useAdminPosts() {
 
   const lockedCount = computed(() => list.value.filter((p) => p.lock).length)
 
-  const encodePath = (path: string) => path.split('/').map(encodeURIComponent).join('/')
-  function editUrl(post: AdminPostSummary) {
-    const repository = repo.value
-    if (!repository) return ''
-    const path = encodePath(post.source.path)
-    return `${repository.webUrl}/_edit/${encodeURIComponent(repository.branch)}/${path}`
-  }
   const busy = ref(false)
   const notice = ref<{ kind: 'ok' | 'err'; text: string } | null>(null)
 
@@ -124,7 +117,6 @@ export function useAdminPosts() {
 
   return {
     list, total, loading, error, filter, q, lockedCount, repo, repoChecked,
-    editUrl,
     busy, notice, toggleLock, syncNow,
   }
 }

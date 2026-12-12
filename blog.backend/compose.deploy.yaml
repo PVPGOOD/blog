@@ -58,6 +58,7 @@ services:
       # 内网网关密钥：管理后台容器（Caddy）反代时注入 X-Admin-Gateway。未设置或少于 32 字符时后台接口全部关闭，
       # 公网（v1.pvpgood.com）请求后台接口一律 404。blog-dashboard 的部署脚本从本目录 .env 读取同一个值
       AdminGateway__Key: ${ADMIN_GATEWAY_KEY:-}
+      Content__EditorPublishToken: ${CONTENT_EDITOR_PUBLISH_TOKEN:-}
       Cors__Origins__1: ${DASHBOARD_URL:-https://dash.pvpgood.com}
       Auth__AllowedReturnUrls__0: ${DASHBOARD_URL:-https://dash.pvpgood.com}
       Storage__Endpoint: ${STORAGE_ENDPOINT:-}
@@ -71,6 +72,7 @@ services:
     volumes:
       # DataProtection 密钥：重建容器后外部登录状态与加密 Cookie 仍可解密
       - apikeys:/data/keys
+      - postdrafts:/data/drafts
     healthcheck:
       # 基础镜像自带 bash，不额外安装 curl：直接用 /dev/tcp 请求健康检查接口
       test:
@@ -91,3 +93,4 @@ services:
 volumes:
   pgdata:
   apikeys:
+  postdrafts:

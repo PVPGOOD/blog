@@ -15,6 +15,7 @@ export interface Post {
   category?: string
   featured?: boolean
   readingTime?: number
+  characterCount?: number
   /** 封面图 URL */
   coverImageUrl?: string
   /** 累计浏览次数（公共列表 API 返回） */
