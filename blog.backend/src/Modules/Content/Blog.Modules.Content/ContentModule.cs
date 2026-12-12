@@ -23,8 +23,10 @@ public sealed class ContentModule : IModule
         new(ContentPermissions.ReadDrafts, "查看文章（含草稿）与同步状态"),
         new(ContentPermissions.Lock, "紧急下线 / 解除锁定文章"),
         new(ContentPermissions.Sync, "手动触发内容同步"),
-        new(ContentPermissions.Repository, "连接与管理内容仓库（Gitea）"),
+        new(ContentPermissions.Repository, "连接与管理内容仓库"),
         new(ContentPermissions.PagesWrite, "编辑单页（关于等）"),
+        new(ContentPermissions.Edit, "编辑文章草稿"),
+        new(ContentPermissions.Publish, "发布文章到内容仓库"),
     ];
 
     public void Register(IServiceCollection services, IConfiguration configuration)
@@ -40,12 +42,17 @@ public sealed class ContentModule : IModule
         services.AddScoped<IPageService, PageService>();
         services.AddScoped<ISeoSource, ContentSeoSource>();
 
-        // 内容仓库：Gitea 客户端、连接信息（加密令牌）、同步
+        // 内容仓库：连接信息（加密令牌）与同步
         services.AddHttpClient(GiteaClient.HttpClientName, c => c.Timeout = TimeSpan.FromSeconds(60));
         services.AddSingleton<GiteaClient>();
+        services.AddHttpClient(GitHubClient.HttpClientName)
+            .RemoveAllLoggers()
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false });
+        services.AddSingleton<GitHubClient>();
         services.AddScoped<ContentRepositoryStore>();
         services.AddScoped<IContentRepositoryService, ContentRepositoryService>();
         services.AddScoped<IContentSyncService, ContentSyncService>();
+        services.AddScoped<IPostEditor, PostEditor>();
         services.AddSingleton<ContentSyncQueue>();
         if (configuration.GetValue("Jobs:Enabled", true)) services.AddSingleton<IHostedService, ContentSyncWorker>();
 

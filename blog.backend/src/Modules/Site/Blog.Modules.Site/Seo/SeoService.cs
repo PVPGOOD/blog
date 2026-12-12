@@ -263,21 +263,23 @@ internal sealed partial class SeoService(
 }
 
 /// <summary>站点自身的公开页面：首页与留言板。</summary>
-internal sealed class SiteSeoSource(IPostQueries posts) : ISeoSource
+internal sealed class SiteSeoSource(IPostQueries posts, ISiteProfileService profile) : ISeoSource
 {
     public bool CanResolve(string path) => path is "/" or "/guestbook";
 
     public async Task<SeoSubject?> ResolveAsync(SeoRequest request, CancellationToken ct) => request.Path switch
     {
         "/" => new HomeSubject(await LatestAsync(ct)),
-        "/guestbook" => new StaticPageSubject("/guestbook", SitePageKeys.Guestbook, "留言板", null, null),
+        "/guestbook" when await profile.IsDiscussionEnabledAsync(guestbook: true, ct)
+            => new StaticPageSubject("/guestbook", SitePageKeys.Guestbook, "留言板", null, null),
         _ => null,
     };
 
     public async IAsyncEnumerable<SeoSubject> EnumerateAsync([EnumeratorCancellation] CancellationToken ct)
     {
         yield return new HomeSubject(await LatestAsync(ct));
-        yield return new StaticPageSubject("/guestbook", SitePageKeys.Guestbook, "留言板", null, null);
+        if (await profile.IsDiscussionEnabledAsync(guestbook: true, ct))
+            yield return new StaticPageSubject("/guestbook", SitePageKeys.Guestbook, "留言板", null, null);
     }
 
     private async Task<DateTimeOffset?> LatestAsync(CancellationToken ct)

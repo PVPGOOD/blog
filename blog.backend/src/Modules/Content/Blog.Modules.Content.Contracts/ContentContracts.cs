@@ -11,6 +11,8 @@ public static class ContentPermissions
     public const string Sync = "content.sync";
     public const string Repository = "content.repository";
     public const string PagesWrite = "pages.write";
+    public const string Edit = "posts.edit";
+    public const string Publish = "posts.publish";
 }
 
 /// <summary>
@@ -39,7 +41,8 @@ public sealed record PostSummary(
     string? CoverImageUrl,
     DateTimeOffset? PublishedAt,
     DateTimeOffset UpdatedAt,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    int CharacterCount = 0);
 
 public sealed record SeoOverrides(
     string? SeoTitle,
@@ -170,9 +173,9 @@ public interface IPageService
     Task<Result<PageView>> UpsertAsync(string key, string title, string contentMd, long? expectedVersion, CancellationToken ct);
 }
 
-// ───────────── 内容仓库（Gitea） ─────────────
+// ───────────── 内容仓库 ─────────────
 
-/// <summary>连接内容仓库：仓库不存在时创建并写入模板，已存在时只补缺失的模板文件；随后配置 Webhook 并立即同步。</summary>
+/// <summary>连接 Gitea 或 GitHub；地址为 https://github.com 时使用只读同步，不需要回调地址。</summary>
 public sealed record ConnectRepositoryCommand(
     string GiteaUrl,
     string Token,
@@ -180,7 +183,7 @@ public sealed record ConnectRepositoryCommand(
     string Name,
     bool Private,
     string? Branch,
-    string WebhookBaseUrl);
+    string? WebhookBaseUrl);
 
 public sealed record RepositoryWebhook(long Id, string Url, DateTimeOffset? LastReceivedAt);
 

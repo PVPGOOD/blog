@@ -12,7 +12,7 @@
 import { reactive } from 'vue'
 import { API_BASE } from './base'
 
-export const ACCEPTED_BACKEND = { min: '0.3.0', below: '0.4.0' } as const
+export const ACCEPTED_BACKEND = { min: '0.4.0', below: '0.5.0' } as const
 
 export const ACCEPTED_BACKEND_TEXT = `>=${ACCEPTED_BACKEND.min} <${ACCEPTED_BACKEND.below}`
 

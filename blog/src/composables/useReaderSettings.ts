@@ -16,7 +16,7 @@ export type TocMode = 'smart' | 'top' | 'hidden'
 export type WidthMode = 'narrow' | 'normal' | 'wide'
 /**
  * 文章阅读样式：
- *   - centered  ← 默认。AstroPaper 风格，正文居中、首字下沉、图片占满
+ *   - centered  ← 默认。居中阅读列，标题与正文左对齐，段落不缩进
  *   - indented  ← 类纸质书风格。正文靠左、首行缩进、图片缩小、标题层次更鲜明
  */
 export type ReadingStyle = 'centered' | 'indented'
@@ -52,7 +52,7 @@ const fonts = useFonts()
 
 const widthMap: Record<WidthMode, string> = {
   narrow: '680px',
-  normal: '820px',
+  normal: '680px',
   wide: '920px',
 }
 
@@ -92,8 +92,8 @@ export function useReaderSettings() {
     fontSize,
     options: {
       tocModes: [
-        { key: 'smart' as const, label: '智能', desc: '阅读时自动收起到侧边' },
-        { key: 'top' as const, label: '顶部', desc: '始终固定在文章顶部' },
+        { key: 'smart' as const, label: '浮动', desc: '默认只显示目录按钮，点击展开' },
+        { key: 'top' as const, label: '顶部', desc: '在文章顶部显示可展开的目录' },
         { key: 'hidden' as const, label: '隐藏', desc: '不显示大纲' },
       ],
       fontFamilies: fonts.options.families,
@@ -107,7 +107,7 @@ export function useReaderSettings() {
         {
           key: 'centered' as const,
           label: '居中',
-          desc: '标题居中、正文舒展、媒体通栏',
+          desc: '阅读列居中、标题正文左对齐、不缩进',
         },
         {
           key: 'indented' as const,

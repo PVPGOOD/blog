@@ -54,7 +54,7 @@
 .th-cat { width: 6rem; }
 .th-tags { width: 18%; }
 .th-time { width: 7rem; }
-.th-act { width: 9rem; }
+.th-act { width: 11rem; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
 .cell-title { display: grid; gap: 0.2rem; }
@@ -80,7 +80,7 @@ a.t-link:hover { color: var(--accent); }
 .dim { color: var(--text-soft); }
 .td-time { white-space: nowrap; font-variant-numeric: tabular-nums; }
 
-.actions { display: flex; justify-content: flex-end; align-items: flex-start; gap: 0.3rem; }
+.actions { display: flex; justify-content: flex-end; align-items: flex-start; flex-wrap: wrap; gap: 0.3rem; }
 .actions .op { white-space: nowrap; }
 .menu-anchor { position: relative; }
 .menu {

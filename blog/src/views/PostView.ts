@@ -39,7 +39,7 @@ export function usePostView(bodyEl: Ref<HTMLElement | null>, preview?: () => Pos
     source,
   })
 
-  const { progress, totalWords, readWords } = useReadingProgress({
+  const { progress } = useReadingProgress({
     rootRef: bodyEl,
     source,
   })
@@ -101,6 +101,6 @@ export function usePostView(bodyEl: Ref<HTMLElement | null>, preview?: () => Pos
     prev, next,
     settings,
     items, activeId, scrollTo,
-    progress, totalWords, readWords,
+    progress,
   }
 }

@@ -4,6 +4,7 @@
     <ProjectReference Include="..\Blog.Modules.Comments.Contracts\Blog.Modules.Comments.Contracts.csproj" />
     <ProjectReference Include="..\..\Content\Blog.Modules.Content.Contracts\Blog.Modules.Content.Contracts.csproj" />
     <ProjectReference Include="..\..\Identity\Blog.Modules.Identity.Contracts\Blog.Modules.Identity.Contracts.csproj" />
+    <ProjectReference Include="..\..\Site\Blog.Modules.Site.Contracts\Blog.Modules.Site.Contracts.csproj" />
     <ProjectReference Include="..\..\..\Blog.BuildingBlocks\Blog.BuildingBlocks.csproj" />
   </ItemGroup>
 

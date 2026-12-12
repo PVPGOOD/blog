@@ -1,5 +1,6 @@
 /* 文章（来自内容仓库，只读）、分类、单页与内容仓库 */
 import { ApiError, etagOf, json, type Paged, request } from './http'
+import type { PreviewPost } from '@blog/common'
 
 /* ============== 文章（来自内容仓库，只读） ============== */
 
@@ -63,6 +64,71 @@ export function fetchAdminPosts(params: { status?: PostStatus; q?: string; sort?
 }
 
 export const fetchAdminPost = (id: string) => request<AdminPostDetail>(`/api/admin/posts/${id}`)
+
+export interface ArticleDraft {
+  title: string
+  path: string
+  branch: string
+  markdown: string
+  revision: string
+  upstreamRevision: string
+  hasDraft: boolean
+  hasChanges: boolean
+  canPublish: boolean
+  draftBranch: string
+  conflict: { original: string; upstream: string } | null
+}
+
+export interface ArticleDraftCommit {
+  revision: string
+  savedAt: string
+  message: string
+}
+
+const draftUrl = (id: string, path = '', draftBranch = '', query: Record<string, string> = {}) => {
+  const params = new URLSearchParams(query)
+  if (draftBranch) params.set('draftBranch', draftBranch)
+  return `/api/admin/posts/${encodeURIComponent(id)}/draft${path}${params.size ? `?${params}` : ''}`
+}
+
+export const fetchArticleDraft = (id: string, branch = '', refresh = true) =>
+  request<ArticleDraft>(draftUrl(id, '', branch, refresh ? {} : { refresh: 'false' }))
+
+export const fetchPublishedDraft = (id: string, refresh = false) =>
+  request<ArticleDraft>(draftUrl(id, '', '', { published: 'true', refresh: String(refresh) }))
+
+export const fetchDraftBranches = (id: string) => request<string[]>(draftUrl(id, '/branch'))
+
+export const createDraftBranch = (id: string, name: string, upstreamRevision?: string) =>
+  request<ArticleDraft>(draftUrl(id, '/branch'), json('POST', { name }, upstreamRevision ? `"${upstreamRevision}"` : null))
+
+export const deleteDraftBranch = (id: string, branch: string, revision: string) =>
+  request<boolean>(draftUrl(id, '', branch), json('DELETE', undefined, `"${revision}"`))
+
+export const discardEmptyDraft = (id: string, branch: string, revision: string, keepalive = false) =>
+  request<boolean>(draftUrl(id, '', branch, { emptyOnly: 'true' }),
+    { ...json('DELETE', undefined, `"${revision}"`), keepalive })
+
+export const fetchDraftHistory = (id: string, branch: string) =>
+  request<ArticleDraftCommit[]>(draftUrl(id, '/history', branch))
+
+export const fetchDraftDiff = (id: string, branch: string, revision: string, comparison?: { from: string; to: string }) =>
+  request<{ patch: string }>(draftUrl(id, '/diff', branch, comparison), { headers: { 'If-Match': `"${revision}"` } })
+
+export const previewSavedDraft = (id: string, branch: string, revision: string) =>
+  request<PreviewPost>(draftUrl(id, '/preview', branch, { revision }))
+
+export const saveArticleDraft = (id: string, branch: string, revision: string, markdown: string, resolveAgainst?: string) =>
+  request<ArticleDraft>(draftUrl(id, '', branch), json('PUT', { markdown, resolveAgainst }, `"${revision}"`))
+
+export const previewArticleDraft = (id: string, markdown: string, signal?: AbortSignal) =>
+  request<PreviewPost>(`${draftUrl(id)}/preview`, { ...json('POST', { markdown }), signal })
+
+export const stageArticleImage = (id: string, file: File) =>
+  request<{ path: string }>(`${draftUrl(id)}/images`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: file })
+
+export const publishArticleDraft = (id: string, branch: string, revision: string) =>
+  request<{ commit: string; synced: boolean }>(draftUrl(id, '/publish', branch), json('POST', undefined, `"${revision}"`))
 
 /** 紧急下线：立即对公开不可见，同步时保持下线，直到解除锁定 */
 export const lockPost = (id: string, reason?: string) =>
@@ -133,6 +199,8 @@ export interface SyncRun {
   warnings: SyncIssue[]
 }
 
+export const GITHUB_REPOSITORY_URL = 'https://github.com'
+
 export interface ContentRepository {
   giteaUrl: string
   owner: string
@@ -153,7 +221,7 @@ export interface ConnectRepositoryInput {
   name: string
   private: boolean
   branch?: string
-  webhookBaseUrl: string
+  webhookBaseUrl?: string
 }
 
 export interface ConnectRepositoryResult {

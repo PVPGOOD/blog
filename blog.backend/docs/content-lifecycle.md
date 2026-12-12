@@ -1,6 +1,6 @@
 # 文章：Git 内容仓库
 
-文章不在后台编辑，而是写在 Gitea 上的内容仓库里（推荐用 Obsidian 写作），推送到分支后由后端同步上线（D35）。
+文章从 Gitea 或 GitHub 的内容仓库同步。GitHub 已有文章也可在内网后台编辑。
 数据库里的文章是仓库某个提交的**只读投影**：数据库永远等于最后一次成功同步的提交。
 
 ## 1. 整体流程
@@ -29,6 +29,12 @@ POST /api/hooks/content ──► 同步队列（容量 1，连续推送合并�
 - 推送到可见上线通常 2～5 秒（Webhook + 同步本身不到 1 秒）。
 - 同一提交重复同步结果完全一样；没有变化的提交直接跳过（手动同步、解锁、连接仓库时强制重新对齐）。
 - 同步使用进程内信号量 + 事务级 advisory lock，多实例部署也只会有一个在执行。
+
+### 网页编辑
+
+「文章 → 编辑」从发布分支新建本地草稿；发布版始终只读。一篇文章可有多个草稿分支，每次保存生成一次草稿提交。可预览历史版本、比对提交或删除草稿。退出时未保存过的空分支会清理；还有编辑内容时先询问是否保存。
+
+容器将草稿卷挂载到 `/data/drafts`（`Content:EditorDirectory`）。发布需单独给后端配置 `Content__EditorPublishToken`，仅授予已连接仓库的 Contents 读写权限。正式发布只将当前草稿分支的改动压缩为一个提交，快进已连接分支后同步博客；其他草稿分支继续保留。
 
 ## 2. 仓库约定
 
@@ -107,6 +113,20 @@ content_legacy.*       002 迁移前的旧文章 / 修订 / slug 历史，原样
 ```
 
 ## 5. 内容仓库连接
+
+### GitHub.com（支持私有仓库）
+
+在后台「内容仓库」选择 GitHub.com，粘贴已初始化的仓库地址，例如 `https://github.com/owner/blog-content`；分支留空使用仓库的默认分支。
+创建细粒度个人访问令牌，仅选中这个仓库，授予 **Contents: Read-only**。组织仓库的令牌如果需要审批，要等审批通过后才能同步。
+令牌只用于读取 GitHub，后端加密保存。客户端下载私有归档时，只向 GitHub API 发送令牌，从 `codeload.github.com` 下载时使用 GitHub 返回的短期授权链接。
+
+连接后立即同步，此后每 5 分钟检查一次分支，也可以点击「立即同步」。无需将手机或后台暴露到公网。
+博客不会写入 GitHub：用自己的 Git 凭据推送 `posts/` 下的 Markdown；想保留草稿时放在 `posts/drafts/` 或设 `draft: true`。
+**仓库是私有的，文章是否对博客访客可见仍取决于文章自身的发布状态。**
+
+API 调用沿用 `POST /api/admin/content/repository`，`giteaUrl` 填 `https://github.com`，`owner` 必填，省略 `webhookBaseUrl`。
+
+### Gitea
 
 `POST /api/admin/content/repository`（后台初始化向导第二步 / 「内容仓库」页）：
 

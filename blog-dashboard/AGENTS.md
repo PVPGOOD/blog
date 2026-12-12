@@ -21,7 +21,7 @@ npm run build    # 类型检查 + 构建；改动完成的标准是 check 与 bu
   公共的请求、错误与 ETag 处理在 `http.ts`，新接口放进对应领域的文件，不要再建一个大而全的 client；带版本的资源保存时通过 `If-Match` 回传版本（`etagOf`），冲突返回 412 要提示刷新。
   错误信息统一经 `formatApiError` 转成中文。
 - **后端版本契约**：`src/api/contract.ts` 的 `ACCEPTED_BACKEND` 是本后台接受的后端版本范围；后端发布不兼容版本时先改这里。
-- **文章只读**：文章在 Git 内容仓库里编辑，后台只做预览、紧急下线与同步管理，不要加回文章编辑功能。
+- **文章编辑**：网页草稿和发布由后端 Git 管理；后台只经管理网关读取或保存草稿、预览和发布。
 - **外站资源**：外站图片一律 `referrerpolicy="no-referrer"`；未审核友链的头像默认不加载（防止追踪像素），优先用本站缓存的头像。
 - **安全**：CSP 在 `Caddyfile` 里，不写内联脚本；外部 URL 经过 `@blog/common` 的 `safeUrl` / `safeImageSrc`。
 - **共用代码在 `@blog/common`**（本地 workspace `blog-common/`）：安全、Markdown 渲染与正文样式、格式化、主题 token、`Icon`、基础样式。

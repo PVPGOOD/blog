@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { site } from '@/site/profile'
 import ThemeToggle from '@/components/common/ThemeToggle.vue'
@@ -18,6 +18,7 @@ const nav = [
   { to: '/links', label: '友链' },
   { to: '/about', label: '关于' },
 ]
+const visibleNav = computed(() => nav.filter((item) => item.to !== '/guestbook' || site.guestbookEnabled))
 
 function isActive(to: string): boolean {
   if (to === '/posts') return route.path.startsWith('/posts') || route.path.startsWith('/post/')
@@ -27,7 +28,7 @@ function isActive(to: string): boolean {
 
 <template>
   <header class="site-header">
-    <div class="container header-inner">
+    <div class="header-inner">
       <RouterLink to="/" class="brand">
         <img decoding="async" class="brand-avatar" :src="site.avatar" :alt="site.title" />
         <span class="brand-text">{{ site.title }}</span>
@@ -44,7 +45,7 @@ function isActive(to: string): boolean {
 
       <nav class="nav" :class="{ open: menuOpen }" @click="menuOpen = false">
         <ul>
-          <li v-for="n in nav" :key="n.to">
+          <li v-for="n in visibleNav" :key="n.to">
             <RouterLink :to="n.to" :class="{ active: isActive(n.to) }">
               {{ n.label }}
             </RouterLink>
@@ -74,6 +75,7 @@ function isActive(to: string): boolean {
   align-items: center;
   justify-content: space-between;
   height: 64px;
+  padding-inline: 1.5rem;
 }
 .brand {
   display: inline-flex;

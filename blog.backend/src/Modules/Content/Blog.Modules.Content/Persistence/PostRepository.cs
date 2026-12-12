@@ -12,14 +12,14 @@ internal static class PostRepository
         "p.id, p.slug, p.status, p.title, p.subtitle, p.summary, p.content_md, p.content_html, p.cover_image_url, p.category, p.tags, " +
         "p.featured, p.seo_title, p.seo_description, p.og_image, p.canonical_override, p.no_index, p.reading_minutes, p.redirect_from, " +
         "p.publish_at, p.published_at, p.updated_at, p.created_at, p.source_path, p.source_commit, p.source_hash, p.synced_at, " +
-        "p.removed_at, p.locked_at, p.lock_reason, p.ever_public";
+        "p.removed_at, p.locked_at, p.lock_reason, p.ever_public, p.character_count";
 
     /// <summary>列表用：不读正文，减少传输。</summary>
     public const string SummaryColumns =
         "p.id, p.slug, p.status, p.title, p.subtitle, p.summary, '' AS content_md, '' AS content_html, p.cover_image_url, p.category, p.tags, " +
         "p.featured, p.seo_title, p.seo_description, p.og_image, p.canonical_override, p.no_index, p.reading_minutes, p.redirect_from, " +
         "p.publish_at, p.published_at, p.updated_at, p.created_at, p.source_path, p.source_commit, p.source_hash, p.synced_at, " +
-        "p.removed_at, p.locked_at, p.lock_reason, p.ever_public";
+        "p.removed_at, p.locked_at, p.lock_reason, p.ever_public, p.character_count";
 
     /// <summary>对公开页面可见的条件。</summary>
     public const string PublicCondition = "p.status = 'Published' AND p.locked_at IS NULL";
@@ -89,6 +89,7 @@ internal static class PostRepository
         CanonicalOverride = r.StrN("canonical_override"),
         NoIndex = r.Bool("no_index"),
         ReadingMinutes = r.Int("reading_minutes"),
+        CharacterCount = r.Int("character_count"),
         RedirectFrom = r.Strings("redirect_from"),
         PublishAt = r.TimeN("publish_at"),
         PublishedAt = r.TimeN("published_at"),

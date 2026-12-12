@@ -22,11 +22,14 @@ internal sealed class CrawlerTrackingFilter(ICrawlerLog log) : IEndpointFilter
         var result = await next(context);
 
         var http = context.HttpContext;
+        var requestPath = http.Request.Path.Value ?? string.Empty;
+        var isSeoResolve = requestPath.EndsWith("/seo/resolve", StringComparison.Ordinal);
         var userAgent = http.Request.Headers[ClientUserAgentHeader].ToString();
+        // 普通前端脚本也查询 resolve；只有边缘渲染转发的请求才代表一次 HTML 抓取。
+        if (isSeoResolve && string.IsNullOrWhiteSpace(userAgent)) return result;
         if (string.IsNullOrWhiteSpace(userAgent)) userAgent = http.Request.Headers.UserAgent.ToString();
 
-        var requestPath = http.Request.Path.Value ?? string.Empty;
-        var (sitePath, status) = requestPath.EndsWith("/seo/resolve", StringComparison.Ordinal)
+        var (sitePath, status) = isSeoResolve
             ? (http.Request.Query["path"].ToString() is { Length: > 0 } p ? p : "/", (result as Ok<SeoDocument>)?.Value?.StatusCode ?? StatusOf(result))
             : (PublicPath(requestPath), StatusOf(result));
 

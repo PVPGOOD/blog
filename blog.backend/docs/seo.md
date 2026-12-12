@@ -2,6 +2,12 @@
 
 核心：**收录规则只在 `IndexPolicy` 定义一次**，页面 meta、sitemap、robots、后台诊断全部读取同一来源。
 
+### Podman 静态前台与抓取统计
+
+使用 `blog.backend/Caddyfile.static-frontend` 时，把前台构建目录挂到 Caddy 的 `/srv`，并把同一份 `index.html` 只读挂到 API 容器，设置 `StaticFrontend__IndexPath` 指向容器内的绝对路径。Caddy 的 `FRONT_BIND`、`FRONT_PORT`、`BLOG_API` 分别指定监听地址、端口和 API 上游。部署时挂载包含入口文件的目录，可避免原子替换文件时容器仍读到旧文件。
+
+Caddy 直接提供资源文件，HTML 入口从 API 返回，按原路径和实际 HTTP 状态记入抓取排行。仍按 SPA 规则返回 `index.html`，客户端显示的 404 可能对应 HTTP 200。边缘部署不需要这个设置；只有带边缘转发 UA 的 `seo/resolve` 请求才算 HTML 抓取，避免浏览器执行脚本后重复计数。
+
 ## 1. 旧实现的问题（重写要解决的）
 
 | # | 问题 |

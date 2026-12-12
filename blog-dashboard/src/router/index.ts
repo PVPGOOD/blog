@@ -5,6 +5,7 @@ import { setPageTitle } from '@/composables/usePendingCounts'
 const adminChildren = [
   { path: '', name: 'admin-overview', component: () => import('@/views/admin/AdminOverviewView.vue'), meta: { title: '概览' } },
   { path: 'posts', name: 'admin-posts', component: () => import('@/views/admin/AdminPostsView.vue'), meta: { title: '文章' } },
+  { path: 'posts/:id/edit', name: 'admin-post-editor', component: () => import('@/views/admin/AdminPostEditorView.vue'), meta: { title: '编辑文章' } },
   { path: 'content', name: 'admin-content', component: () => import('@/views/admin/AdminContentView.vue'), meta: { title: '内容仓库' } },
   { path: 'categories', name: 'admin-categories', component: () => import('@/views/admin/AdminCategoriesView.vue'), meta: { title: '分类' } },
   { path: 'comments', name: 'admin-comments', component: () => import('@/views/admin/AdminCommentsView.vue'), meta: { title: '评论' } },

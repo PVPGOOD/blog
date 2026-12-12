@@ -21,6 +21,7 @@ public static class EndpointRegistry
         api.MapPlatform();
         api.MapIdentity();
         api.MapContent();
+        api.MapPostEditor();
         api.MapComments();
         api.MapLinks();
         api.MapMedia();

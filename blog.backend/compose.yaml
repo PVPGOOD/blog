@@ -38,6 +38,7 @@ services:
       Site__SiteUrl: ${SITE_URL:-https://blog.pvpgood.com}
       # 后台接口只接受带此密钥（X-Admin-Gateway）的请求；本地开发默认值与 blog-dashboard 的 Vite 代理一致
       AdminGateway__Key: ${ADMIN_GATEWAY_KEY:-local-dev-admin-gateway-key-0123456789}
+      Content__EditorPublishToken: ${CONTENT_EDITOR_PUBLISH_TOKEN:-}
       Cors__Origins__0: http://localhost:5173
       Cors__Origins__1: http://localhost:5174
       Cors__Origins__2: ${SITE_URL:-https://blog.pvpgood.com}
@@ -54,6 +55,7 @@ services:
     volumes:
       # DataProtection 密钥：重建容器后已签发的外部登录状态 / 加密 Cookie 仍可解密
       - apikeys:/data/keys
+      - postdrafts:/data/drafts
     logging:
       driver: json-file
       options:
@@ -63,3 +65,4 @@ services:
 volumes:
   pgdata:
   apikeys:
+  postdrafts:

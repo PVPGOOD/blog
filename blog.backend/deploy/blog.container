@@ -13,6 +13,7 @@ Network=blog_default
 NetworkAlias=blog-api
 PublishPort=127.0.0.1:31080:8080
 Volume=blog_apikeys:/data/keys
+Volume=blog_drafts:/data/drafts
 
 [Service]
 Restart=on-failure

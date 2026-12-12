@@ -42,6 +42,7 @@ export async function loadPosts(): Promise<void> {
       category: p.category ?? undefined,
       featured: p.featured,
       readingTime: p.readingTimeMinutes || estimateReadingTime(''),
+      characterCount: p.characterCount,
       coverImageUrl: p.coverImageUrl ?? undefined,
       viewCount: p.viewCount,
       content: '', // 列表不带正文，详情页另行拉
@@ -81,8 +82,4 @@ export function getRecentPosts(n = 5): Post[] {
 
 export function getPostsByTag(tag: string): Post[] {
   return posts.filter((p) => p.tags.includes(tag))
-}
-
-export function getPostsBySeries(key: string): Post[] {
-  return posts.filter((p) => p.category === key)
 }

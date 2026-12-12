@@ -2,6 +2,8 @@ import { createRouter, createWebHistory } from 'vue-router'
 import { postPreviewPath } from '@blog/common'
 import { site } from '@/site/profile'
 import { track } from '@/composables/useTracking'
+import { analyticsConsent } from '@/composables/useAnalyticsConsent'
+import { watch } from 'vue'
 
 const routes = [
   {
@@ -64,8 +66,7 @@ const routes = [
   {
     path: '/guestbook',
     name: 'guestbook',
-    component: () => import('@/views/GuestbookView.vue'),
-    meta: { title: '留言板' },
+    component: () => import('@/views/GuestbookRoute.vue'),
   },
   {
     path: '/links',
@@ -89,15 +90,25 @@ const router = createRouter({
   },
 })
 
-router.afterEach((to) => {
+function trackRoute(to: typeof router.currentRoute.value) {
+  if (!to.name || to.name === 'not-found' || to.name === 'post-preview' || (to.name === 'guestbook' && !site.guestbookEnabled)) return
+  // 等下一帧让 useSeo 写完 title 再发。
+  setTimeout(() => {
+    if (router.currentRoute.value === to) void track(to.path, document.title)
+  }, 0)
+}
+
+router.afterEach((to, _from, failure) => {
+  if (failure) return
   const base = site.title
   const t = (to.meta?.title as string | undefined) || (to.params.slug as string)
   document.title = t ? `${t} · ${base}` : base
 
-  // 上报访问；404 不计入
-  if (to.name === 'not-found' || to.name === 'post-preview') return
-  // 等下一帧让 useSeo 写完 title 再发
-  setTimeout(() => track(to.path, document.title), 0)
+  trackRoute(to)
+})
+
+watch(() => analyticsConsent.value !== 'off', (enabled) => {
+  if (enabled) trackRoute(router.currentRoute.value)
 })
 
 export default router

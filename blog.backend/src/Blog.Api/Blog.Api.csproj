@@ -44,7 +44,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Update="moderation-words.txt" CopyToOutputDirectory="PreserveNewest" />
+    <Content Update="appsettings.json" ExcludeFromSingleFile="true" />
+    <None Update="moderation-words.txt" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>
 
 </Project>

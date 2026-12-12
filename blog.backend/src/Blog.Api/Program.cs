@@ -19,6 +19,7 @@ app.Logger.LogInformation(
 await app.Services.GetRequiredService<Readiness>().TryInitializeAsync(app.Services, app.Lifetime.ApplicationStopping);
 app.WarnIfAdminGatewayMissing();
 
+app.UseStaticFrontend();
 app.UseBlogPlatform();
 app.MapBlogEndpoints();
 app.MapOpenApi("/openapi/{documentName}.json").AllowAnonymous();

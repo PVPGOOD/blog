@@ -3,63 +3,13 @@
   padding: 1rem 0 2rem;
 }
 
-/* 文章 + 侧栏的两列网格 */
-.post-grid {
-  display: grid;
-  grid-template-columns: minmax(250px, 1fr) minmax(0, var(--reader-width, 820px)) minmax(250px, 1fr);
-  gap: 0;
-  width: 100%;
-  max-width: none;
-  margin: 0 auto;
-  align-items: start;
-  transition: max-width 90ms ease-out;
-}
-
 /* 文章正文宽度跟随阅读器设置 */
 .post-narrow {
-  grid-column: 2;
   width: 100%;
-  max-width: var(--reader-width, 820px);
+  max-width: var(--reader-width, 680px);
   min-width: 0;
   margin: 0 auto;
   transition: max-width 90ms ease-out;
-}
-
-/* 右侧粘性侧栏：滚动时贴在视口顶部 96px */
-.post-aside {
-  grid-column: 3;
-  position: sticky;
-  top: 96px;
-  align-self: start;
-  justify-self: end;
-  width: 250px;
-  /* 不超过视口高度，超出内部滚动 */
-  max-height: calc(100vh - 112px);
-  overflow: visible;
-}
-.post-aside-inner {
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-  max-height: calc(100vh - 112px);
-  overflow-y: auto;
-  padding-right: 2px;
-  scrollbar-width: thin;
-}
-.post-aside-inner::-webkit-scrollbar { width: 4px; }
-.post-aside-inner::-webkit-scrollbar-thumb {
-  background: var(--border-strong);
-  border-radius: 2px;
-}
-
-/* 视口不够宽：隐藏侧栏，正文居中 */
-@media (max-width: 1180px) {
-  .post-grid {
-    grid-template-columns: minmax(0, 1fr);
-    max-width: var(--reader-width, 820px);
-  }
-  .post-narrow { grid-column: 1; }
-  .post-aside { display: none; }
 }
 
 .back {
@@ -128,8 +78,6 @@
   max-width: 64ch;
   line-height: 1.8;
   font-size: 1.05rem;
-  border-left: 1px solid var(--border-strong);
-  padding: 0.1rem 0 0.1rem 1rem;
 }
 
 .post-cover {
@@ -147,10 +95,9 @@
 }
 
 /* 文章头部与正文之间保留更明确的阅读停顿。 */
-.post-head + .hr-dashed,
-.post-cover + .hr-dashed {
-  margin-top: 2.6rem;
-  margin-bottom: 3.2rem;
+.post-narrow > .hr-dashed {
+  margin: 1.8rem 0 2.4rem;
+  border-top-style: solid;
 }
 
 .post-meta {
@@ -341,20 +288,12 @@
  * 设计准则：
  *   - 整篇内容贴向页面左侧（不再居中）
  *   - 段落首行缩进 2em（中文阅读习惯）
- *   - 标题层次：H1 章 > H2 节 > H3 目，缩进逐级递增
- *   - 图片缩小并左缩进，不再霸占整行
- *   - 引用 / 列表 / 代码块统一向右缩进
- *   - 取消首字下沉、取消 # / ## 装饰
+ *   - 标题和媒体仍沿阅读列左侧对齐
  * ============================================================ */
 
-/* 容器：整个文章块贴页面左缘（在 grid 列内也贴左） */
-.post[data-reading-style='indented'] .post-grid {
-  margin-left: 0;
-  margin-right: auto;
-}
+/* 靠左缩进模式将整列移到左侧；居中模式只居中阅读列。 */
 .post[data-reading-style='indented'] .post-narrow {
-  margin-left: 0;
-  margin-right: 0;
+  margin-inline-start: 0;
 }
 
 /* 文章 head 区元信息也左对齐（和正文一致） */
@@ -382,51 +321,6 @@
   text-indent: 2em;
   margin: 1.1rem 0;
   line-height: 1.9;
-  /* 让段尾不要过早折行收紧最后一行 */
-  text-align: justify;
-  text-justify: inter-ideograph;
-  hyphens: auto;
-}
-
-/* ============== 标题层次 ============== */
-/* H1：章。最大、左侧 4px 实色 accent 块、字间距收紧 */
-.post[data-reading-style='indented'] :deep(.markdown .md-h1) {
-  font-size: 2.1rem;
-  margin: 3.2rem 0 1.4rem;
-  padding: 0.2rem 0 0.2rem 1rem;
-  border-left: 4px solid var(--accent);
-  letter-spacing: -0.015em;
-}
-
-/* H2：节。比正文多缩进 1em，左侧 3px 实色 + 底部细线 */
-.post[data-reading-style='indented'] :deep(.markdown .md-h2) {
-  font-size: 1.55rem;
-  margin: 2.6rem 0 1.05rem 1em;
-  padding: 0 0 0.35rem 0.75rem;
-  border-bottom: 1px solid var(--border-strong);
-  border-left: 3px solid var(--accent);
-  border-radius: 0;
-}
-.post[data-reading-style='indented'] :deep(.markdown .md-h2 > span::before) {
-  content: '';
-  margin-right: 0;
-}
-
-/* H3：目。比 H2 再多 1em，左侧 2px 虚线 */
-.post[data-reading-style='indented'] :deep(.markdown .md-h3) {
-  font-size: 1.2rem;
-  margin: 1.85rem 0 0.8rem 2em;
-  padding-left: 0.6rem;
-  border-left: 2px dashed var(--accent);
-}
-.post[data-reading-style='indented'] :deep(.markdown .md-h3 > span::before) {
-  content: '';
-  margin-right: 0;
-}
-
-/* H4：再多 1em */
-.post[data-reading-style='indented'] :deep(.markdown .md-h4) {
-  margin-left: 3em;
 }
 
 /* ============== 图片 ============== */
@@ -507,67 +401,24 @@
   width: 40%;
 }
 
-/* 居中模式：文章头部居中，正文仍保持自然左对齐。 */
-.post[data-reading-style='centered'] .post-head {
-  max-width: 760px;
-  margin-left: auto;
-  margin-right: auto;
-  text-align: center;
+.post :deep(.article-body .md-h > span) {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
-.post[data-reading-style='centered'] .kicker,
-.post[data-reading-style='centered'] .post-meta,
-.post[data-reading-style='centered'] .tags {
-  justify-content: center;
+.post :deep(.article-body .md-h2) {
+  padding: 0;
+  border: 0;
 }
 
-.post[data-reading-style='centered'] .post-desc {
-  margin-left: auto;
-  margin-right: auto;
-  padding-left: 0;
-  border-left: 0;
+.post :deep(.article-body .md-anchor) {
+  position: static;
+  order: 1;
+  font-size: 0.8em;
 }
 
-/* 靠左缩进模式：整篇在宽屏版心内偏左，形成书页感。 */
-.post[data-reading-style='indented'] .post-grid {
-  grid-template-columns: minmax(0, var(--reader-width, 820px)) 250px minmax(0, 1fr);
-  column-gap: 3rem;
-}
-
-.post[data-reading-style='indented'] .post-narrow {
-  grid-column: 1;
-  margin-left: 0;
-  margin-right: 0;
-}
-
-.post[data-reading-style='indented'] .post-aside {
-  grid-column: 2;
-  justify-self: start;
-}
-
-.post[data-reading-style='indented'] :deep(.markdown .md-h1),
-.post[data-reading-style='indented'] :deep(.markdown .md-h2),
-.post[data-reading-style='indented'] :deep(.markdown .md-h3),
-.post[data-reading-style='indented'] :deep(.markdown .md-h4) {
-  margin-left: 0;
-  padding-left: 0;
-  border-left: 0;
-}
-
-.post[data-reading-style='indented'] :deep(.markdown .md-h1) {
-  font-size: 1.9rem;
-  margin-top: 3rem;
-}
-
-.post[data-reading-style='indented'] :deep(.markdown .md-h2) {
-  font-size: 1.5rem;
-  margin-top: 2.7rem;
-  border-bottom: 1px solid var(--border);
-}
-
-.post[data-reading-style='indented'] :deep(.markdown .md-h3) {
-  font-size: 1.22rem;
-  margin-top: 2rem;
+.post :deep(.article-body .md-anchor:focus-visible) {
+  opacity: 1;
 }
 
 .post[data-reading-style='indented'] :deep(.markdown .md-figure),
@@ -601,17 +452,4 @@
   width: 100%;
   margin: 3rem 0;
   border-top-color: var(--border);
-}
-
-@media (max-width: 1180px) {
-  .post[data-reading-style='indented'] .post-grid {
-    grid-template-columns: minmax(0, 1fr);
-    column-gap: 0;
-    max-width: var(--reader-width, 820px);
-    margin-left: 0;
-  }
-  .post[data-reading-style='indented'] .post-narrow {
-    margin-left: 0;
-    margin-right: auto;
-  }
 }

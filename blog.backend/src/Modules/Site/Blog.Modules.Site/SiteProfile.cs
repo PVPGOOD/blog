@@ -32,6 +32,8 @@ internal sealed class SiteProfile : AggregateRoot, IVersioned
     public List<PageCopy> Pages { get; set; } = [];
     public List<TextBlockInput> Blocks { get; set; } = [];
     public int PostsPerPage { get; set; } = SiteProfileDefaults.PostsPerPage;
+    public bool CommentsEnabled { get; set; } = true;
+    public bool GuestbookEnabled { get; set; } = true;
     public DateTimeOffset UpdatedAt { get; set; }
     public long Version { get; set; }
 
@@ -44,8 +46,6 @@ internal sealed class SiteProfile : AggregateRoot, IVersioned
         SocialLinks =
         [
             new("GitHub", "https://github.com/", "github"),
-            new("Twitter / X", "https://x.com/", "twitter"),
-            new("LinkedIn", "https://linkedin.com/", "linkedin"),
             new("Email", "mailto:hi@example.com", "mail"),
         ],
         SeriesTitle = "持续维护的系列",
@@ -69,7 +69,7 @@ internal sealed class SiteProfile : AggregateRoot, IVersioned
         SiteProfileDefaults.MergePages(Pages),
         SiteProfileDefaults.MergeBlocks(Blocks).Select(b => new TextBlockView(b.Key, b.ContentMd, MarkdownRenderer.RenderSiteBlock(b.ContentMd))).ToList(),
         PostsPerPage is >= 1 and <= MaxPostsPerPage ? PostsPerPage : SiteProfileDefaults.PostsPerPage,
-        UpdatedAt, Version);
+        UpdatedAt, Version, CommentsEnabled, GuestbookEnabled);
 
     public const int MaxPostsPerPage = 50;
     public const int MaxBlockLength = 5000;
@@ -98,6 +98,8 @@ internal sealed class SiteProfile : AggregateRoot, IVersioned
             Blocks = SiteProfileDefaults.MergeBlocks([.. SiteProfileDefaults.MergeBlocks(Blocks), .. incoming]);
         }
         if (c.PostsPerPage is { } perPage) PostsPerPage = perPage;
+        if (c.CommentsEnabled is { } commentsEnabled) CommentsEnabled = commentsEnabled;
+        if (c.GuestbookEnabled is { } guestbookEnabled) GuestbookEnabled = guestbookEnabled;
         UpdatedAt = now;
         Raise(new SiteProfileUpdated(HeroTitle));
     }
@@ -107,8 +109,8 @@ internal sealed class SiteProfile : AggregateRoot, IVersioned
     {
         if (!string.IsNullOrWhiteSpace(c.AvatarUrl) && !IsImageUrl(c.AvatarUrl))
             return Error.Validation("site.invalid-avatar", "Avatar must be an http(s) URL or a site path starting with '/'.");
-        if (string.IsNullOrWhiteSpace(c.HeroTitle) || c.HeroTitle.Length > 120)
-            return Error.Validation("site.invalid-hero-title", "Hero title must be 1-120 characters.");
+        if (c.HeroTitle.Length > 120)
+            return Error.Validation("site.invalid-hero-title", "Hero title must be at most 120 characters.");
         if (c.SocialLinks.Count > SiteProfileLimits.MaxSocialLinks)
             return Error.Validation("site.too-many-social-links", $"At most {SiteProfileLimits.MaxSocialLinks} social links.");
         foreach (var link in c.SocialLinks)
@@ -178,7 +180,7 @@ internal sealed class SiteProfileStore(SqlDatabase db, IEventPublisher events, I
 
     private const string Columns =
         "id, avatar_url, hero_title, hero_subtitle, social_links, series_title, series_subtitle, series, about_subtitle, footer_note, " +
-        "pages, blocks, posts_per_page, updated_at, version";
+        "pages, blocks, posts_per_page, updated_at, version, comments_enabled, guestbook_enabled";
 
     public async Task<SiteProfileView> GetAsync(CancellationToken ct)
     {
@@ -187,6 +189,14 @@ internal sealed class SiteProfileStore(SqlDatabase db, IEventPublisher events, I
         cache.Set(CacheKey, view, TimeSpan.FromMinutes(5));
         return view;
     }
+
+    // 互动接口直接读取持久化开关，避免其他实例的文案缓存继续允许互动。
+    public Task<bool> IsDiscussionEnabledAsync(bool guestbook, CancellationToken ct)
+        => db.ScalarAsync<bool>("""
+            SELECT COALESCE(
+                (SELECT CASE WHEN @guestbook THEN guestbook_enabled ELSE comments_enabled END
+                 FROM site.site_profiles WHERE id = @id), true)
+            """, ct, p => p.Add("id", SiteProfile.SingletonId).Add("guestbook", guestbook));
 
     public async Task<Result<SiteProfileView>> UpdateAsync(long? expectedVersion, UpdateSiteProfileCommand command, CancellationToken ct)
     {
@@ -201,7 +211,7 @@ internal sealed class SiteProfileStore(SqlDatabase db, IEventPublisher events, I
                 avatar_url = @avatar_url, hero_title = @hero_title, hero_subtitle = @hero_subtitle, social_links = @social_links,
                 series_title = @series_title, series_subtitle = @series_subtitle, series = @series, about_subtitle = @about_subtitle,
                 footer_note = @footer_note, pages = @pages, blocks = @blocks, posts_per_page = @posts_per_page, updated_at = @updated_at,
-                version = version + 1
+                comments_enabled = @comments_enabled, guestbook_enabled = @guestbook_enabled, version = version + 1
             WHERE id = @id AND version = @version
             """, ct, p => Bind(p, entity).Add("version", entity.Version));
         if (affected == 0) return Error.VersionMismatch();
@@ -224,7 +234,7 @@ internal sealed class SiteProfileStore(SqlDatabase db, IEventPublisher events, I
         await db.ExecuteAsync($"""
             INSERT INTO site.site_profiles ({Columns})
             VALUES (@id, @avatar_url, @hero_title, @hero_subtitle, @social_links, @series_title, @series_subtitle, @series, @about_subtitle,
-                    @footer_note, @pages, @blocks, @posts_per_page, @updated_at, @version)
+                    @footer_note, @pages, @blocks, @posts_per_page, @updated_at, @version, @comments_enabled, @guestbook_enabled)
             ON CONFLICT (id) DO NOTHING
             """, ct, p => Bind(p, entity).Add("version", entity.Version));
         return (await db.QueryFirstAsync($"SELECT {Columns} FROM site.site_profiles WHERE id = @id", Map, ct,
@@ -239,7 +249,8 @@ internal sealed class SiteProfileStore(SqlDatabase db, IEventPublisher events, I
         .Add("about_subtitle", e.AboutSubtitle).Add("footer_note", e.FooterNote)
         .Json("pages", JsonSerializer.Serialize(e.Pages, SiteJsonContext.Default.ListPageCopy))
         .Json("blocks", JsonSerializer.Serialize(e.Blocks, SiteJsonContext.Default.ListTextBlockInput))
-        .Add("posts_per_page", e.PostsPerPage).Add("updated_at", e.UpdatedAt);
+        .Add("posts_per_page", e.PostsPerPage).Add("updated_at", e.UpdatedAt)
+        .Add("comments_enabled", e.CommentsEnabled).Add("guestbook_enabled", e.GuestbookEnabled);
 
     private static SiteProfile Map(NpgsqlDataReader r) => new()
     {
@@ -256,6 +267,8 @@ internal sealed class SiteProfileStore(SqlDatabase db, IEventPublisher events, I
         Pages = JsonSerializer.Deserialize(r.Str("pages"), SiteJsonContext.Default.ListPageCopy) ?? [],
         Blocks = JsonSerializer.Deserialize(r.Str("blocks"), SiteJsonContext.Default.ListTextBlockInput) ?? [],
         PostsPerPage = r.Int("posts_per_page"),
+        CommentsEnabled = r.GetBoolean(r.GetOrdinal("comments_enabled")),
+        GuestbookEnabled = r.GetBoolean(r.GetOrdinal("guestbook_enabled")),
         UpdatedAt = r.Time("updated_at"),
         Version = r.Long("version"),
     };

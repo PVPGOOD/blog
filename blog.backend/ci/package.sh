@@ -5,7 +5,7 @@
 #   <registry>/blog/blog-api:X.Y.Z / latest   semver 正式 tag（预发布 vX.Y.Z-rc.N 只推 X.Y.Z）
 #
 # 基础镜像复用 domain 项目的 runtime-base（.NET 10 runtime-deps + Npgsql 需要的 libgssapi-krb5-2），
-# 构建期不需要联网安装任何东西。registry 以 R2 为存储，写入慢：同一镜像的额外 tag 只是
+# 打包时安装文章编辑器使用的 Git。registry 以 R2 为存储，写入慢：同一镜像的额外 tag 只是
 # 一次 manifest 写入（blob 已存在会跳过上传）。
 set -euo pipefail
 
@@ -60,12 +60,14 @@ FROM $BASE_IMAGE
 WORKDIR /app
 ENV ASPNETCORE_HTTP_PORTS=8080 \\
     DataProtection__KeysPath=/data/keys \\
+    Content__EditorDirectory=/data/drafts \\
     GIT_COMMIT=$commit_sha \\
     BUILD_TIME=$build_time \\
     APP_VERSION=$version
-COPY app/ .
-# 密钥目录预先交给 app 用户：命名卷首次挂载时继承属主
-RUN mkdir -p /data/keys && chown -R 1654:1654 /app /data
+RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates \\
+    && rm -rf /var/lib/apt/lists/* \\
+    && mkdir -p /data/keys /data/drafts && chown -R 1654:1654 /data
+COPY --chown=1654:1654 app/ .
 USER 1654
 EXPOSE 8080
 ENTRYPOINT ["/app/Blog.Api"]
@@ -75,7 +77,7 @@ buildah pull $TLS "docker://$BASE_IMAGE" >/dev/null 2>&1 || true
 echo "== base cached: $BASE_IMAGE"
 
 local_image="localhost/blog-api:$short_sha-amd64"
-buildah bud $TLS --network none -t "$local_image" "$ctx" >/dev/null
+buildah bud $TLS -t "$local_image" "$ctx" >/dev/null
 echo "== built $local_image ($version)"
 
 for tag in "${tags[@]}"; do

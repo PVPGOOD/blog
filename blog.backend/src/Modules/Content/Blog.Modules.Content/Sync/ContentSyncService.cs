@@ -46,6 +46,7 @@ internal sealed class ContentSyncService(
     SqlDatabase db,
     ContentRepositoryStore store,
     GiteaClient gitea,
+    GitHubClient github,
     ContentSyncQueue queue,
     IEventPublisher events,
     IOptions<ContentOptions> options,
@@ -58,13 +59,13 @@ internal sealed class ContentSyncService(
 
     public async Task<Result<SyncRunView>> SyncNowAsync(SyncTrigger trigger, bool force, CancellationToken ct)
     {
-        var settings = await store.GetAsync(ct);
-        if (settings is null)
-            return Error.Conflict("content.repository-not-connected", "尚未连接内容仓库，或保存的令牌已无法解密，请重新连接。");
-
         await Gate.WaitAsync(ct);
         try
         {
+            var settings = await store.GetAsync(ct);
+            if (settings is null)
+                return Error.Conflict("content.repository-not-connected", "尚未连接内容仓库，或保存的令牌已无法解密，请重新连接。");
+
             return await RunAsync(settings, trigger, force, ct);
         }
         finally
@@ -79,15 +80,19 @@ internal sealed class ContentSyncService(
         string? commit = null;
         try
         {
-            var branch = await gitea.GetBranchAsync(settings.Endpoint, settings.Owner, settings.Name, settings.Branch, ct);
-            if (branch is null)
+            commit = settings.IsGitHub
+                ? await github.GetHeadAsync(settings.Token, settings.Owner, settings.Name, settings.Branch, ct)
+                : (await gitea.GetBranchAsync(settings.Endpoint, settings.Owner, settings.Name, settings.Branch, ct))?.Commit.Id;
+            if (commit is null)
                 return await RecordFailureAsync(trigger, null, started, [new SyncIssue(null, null, $"分支 {settings.Branch} 不存在（仓库是空的？）")], ct);
-            commit = branch.Commit.Id;
 
             if (!force && await LastSucceededCommitAsync(ct) == commit)
                 return new SyncRunView(Guid.Empty, trigger, SyncOutcome.Skipped, commit, started, clock.GetUtcNow(), 0, 0, 0, 0, [], []);
 
-            var archive = ContentArchive.FromTarGz(await gitea.DownloadArchiveAsync(settings.Endpoint, settings.Owner, settings.Name, commit, ct));
+            var bytes = settings.IsGitHub
+                ? await github.DownloadArchiveAsync(settings.Token, settings.Owner, settings.Name, commit, ct)
+                : await gitea.DownloadArchiveAsync(settings.Endpoint, settings.Owner, settings.Name, commit, ct);
+            var archive = ContentArchive.FromTarGz(bytes);
             var now = clock.GetUtcNow();
 
             await using var tx = await db.BeginAsync(ct);
@@ -119,7 +124,7 @@ internal sealed class ContentSyncService(
             logger.LogInformation("Content synced at {Commit}: +{Added} ~{Updated} -{Removed}", commit[..Math.Min(8, commit.Length)], run.Added, run.Updated, run.Removed);
             return run;
         }
-        catch (GiteaException ex)
+        catch (Exception ex) when (ex is GiteaException or GitHubException)
         {
             logger.LogWarning("Content sync failed: {Message}", ex.Message);
             return await RecordFailureAsync(trigger, commit, started, [new SyncIssue(null, null, ex.Message)], ct);
@@ -200,6 +205,8 @@ internal sealed class ContentSyncService(
 
     private async Task SetStatusAsync(RepositorySettings settings, string commit, string state, string description, CancellationToken ct)
     {
+        if (settings.IsGitHub) return;
+
         try
         {
             await gitea.SetCommitStatusAsync(settings.Endpoint, settings.Owner, settings.Name, commit, state, description, options.Value.StatusTargetUrl, ct);

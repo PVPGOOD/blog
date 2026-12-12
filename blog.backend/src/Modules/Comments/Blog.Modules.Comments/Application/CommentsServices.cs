@@ -8,6 +8,7 @@ using Blog.Modules.Comments.Domain;
 using Blog.Modules.Comments.Persistence;
 using Blog.Modules.Content.Contracts;
 using Blog.Modules.Identity.Contracts;
+using Blog.Modules.Site.Contracts;
 
 namespace Blog.Modules.Comments.Application;
 
@@ -17,12 +18,14 @@ internal sealed class CommentsService(
     IRequestContext context,
     IPostLookup posts,
     IUserQueries users,
+    ISiteProfileService site,
     TimeProvider clock) : ICommentsService
 {
     public async Task<Result<CommentView>> CreateAsync(CreateCommentCommand command, CancellationToken ct)
     {
         if (!Comment.TryParseScope(command.Scope, out var slug))
             return Error.Validation("comments.invalid-scope", "Scope must be 'guestbook' or 'post:<slug>'.");
+        if (await DiscussionAvailability.CheckAsync(site, slug is null, ct) is { } closed) return closed;
 
         Guid? postId = null;
         if (slug is not null)
@@ -87,9 +90,10 @@ internal sealed class CommentsService(
 
     public async Task<Result<VoteResult>> VoteAsync(Guid commentId, VoteValue vote, CancellationToken ct)
     {
-        var exists = await db.ScalarAsync<bool>("SELECT EXISTS (SELECT 1 FROM comments.comments WHERE id = @id AND status = 'Visible')", ct,
+        var scope = await db.ScalarAsync<string>("SELECT scope FROM comments.comments WHERE id = @id AND status = 'Visible'", ct,
             p => p.Add("id", commentId));
-        if (!exists) return Error.NotFound("comments.not-found", "Comment not found.");
+        if (scope is null) return Error.NotFound("comments.not-found", "Comment not found.");
+        if (await DiscussionAvailability.CheckAsync(site, scope == "guestbook", ct) is { } closed) return closed;
 
         Guid? userId = context.IsAuthenticated ? context.UserId : null;
         var anonToken = userId is null ? context.EnsureAnonToken() : null;
@@ -157,12 +161,13 @@ internal sealed class CommentsService(
     private sealed record VoteCounts(int Likes, int Dislikes);
 }
 
-internal sealed class CommentsQueries(SqlDatabase db, IRequestContext context, IUserQueries users, IPostLookup posts) : ICommentsQueries
+internal sealed class CommentsQueries(SqlDatabase db, IRequestContext context, IUserQueries users, IPostLookup posts, ISiteProfileService site) : ICommentsQueries
 {
     public async Task<Result<CommentThread>> ListForScopeAsync(string scope, CancellationToken ct)
     {
         if (!Comment.TryParseScope(scope, out var slug))
             return Error.Validation("comments.invalid-scope", "Scope must be 'guestbook' or 'post:<slug>'.");
+        if (await DiscussionAvailability.CheckAsync(site, slug is null, ct) is { } closed) return closed;
 
         // 文章撤回、删除或紧急下线后，评论也不再公开
         if (slug is not null && await posts.FindBySlugAsync(slug, ct) is not { Status: PostStatus.Published })
@@ -228,6 +233,14 @@ internal sealed class CommentsQueries(SqlDatabase db, IRequestContext context, I
         int Of(CommentStatus st) => groups.FirstOrDefault(g => g.Status == st).Count;
         return new CommentStats(Of(CommentStatus.Visible), Of(CommentStatus.Pending), Of(CommentStatus.Spam), Of(CommentStatus.Hidden), groups.Sum(g => g.Count));
     }
+}
+
+internal static class DiscussionAvailability
+{
+    public static async Task<Error?> CheckAsync(ISiteProfileService site, bool guestbook, CancellationToken ct)
+        => await site.IsDiscussionEnabledAsync(guestbook, ct)
+            ? null
+            : Error.Forbidden("comments.closed", "This discussion is closed.");
 }
 
 internal static class CommentViewMapper

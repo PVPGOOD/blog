@@ -10,8 +10,8 @@ import NotInitializedView from '@/views/NotInitializedView.vue'
 import { useBackendHealth } from '@/composables/useBackendHealth'
 
 const route = useRoute()
-const isPreview = computed(() => route.name === 'post-preview')
 const { status: backendStatus, lastOnlineAt, pendingChecks } = useBackendHealth()
+const isPreview = computed(() => route.name === 'post-preview')
 
 /**
  * 两套布局：
@@ -25,6 +25,7 @@ const layout = computed<'plain' | 'default'>(() => {
 })
 const layoutWide = computed(() =>
   route.path === '/' ||
+  route.name === 'posts' ||
   isPreview.value ||
   route.path.startsWith('/post/') ||
   route.path.startsWith('/categories') ||
@@ -65,7 +66,7 @@ const layoutWide = computed(() =>
   </template>
 
   <!-- Default：原前台双列布局 -->
-  <template v-else>
+  <div v-else class="site-layout">
     <div class="app-bg" aria-hidden="true" />
     <AppHeader />
     <main class="main container" :class="{ wide: layoutWide }">
@@ -76,7 +77,7 @@ const layoutWide = computed(() =>
     </main>
     <AppFooter />
     <Lightbox />
-  </template>
+  </div>
   </template>
 </template>
 
@@ -106,6 +107,17 @@ const layoutWide = computed(() =>
 @keyframes boot-progress {
   from { transform: translateX(-120%); }
   to { transform: translateX(330%); }
+}
+
+.site-layout {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.site-layout > .main {
+  flex: 1;
 }
 
 .main {

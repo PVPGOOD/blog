@@ -4,20 +4,21 @@ import { RouterLink } from 'vue-router'
 import { Icon } from '@blog/common/components'
 import { POST_STATUS_LABELS, useAdminPosts, type PostStatusFilter } from './AdminPostsView'
 import { type AdminPostSummary } from '@/api/content'
-import { openPostPreview } from './openPostPreview'
+import { loadSyncedPreview, openPostPreview } from './openPostPreview'
+import { useAuth } from '@/composables/useAuth'
 
 const {
   list, total, loading, error, filter, q, lockedCount, repo, repoChecked,
-  editUrl,
   busy, notice, toggleLock, syncNow,
 } = useAdminPosts()
 
 const FILTERS: PostStatusFilter[] = ['active', 'published', 'draft', 'scheduled', 'removed']
 const siteUrl = (import.meta.env.VITE_SITE_URL || '').replace(/\/$/, '')
+const { state: auth } = useAuth()
 
 const isLive = (p: AdminPostSummary) => p.status === 'published' && !p.lock
 function preview(post: AdminPostSummary) {
-  const error = openPostPreview(post.id, siteUrl)
+  const error = openPostPreview(siteUrl, () => loadSyncedPreview(post.id))
   notice.value = error ? { kind: 'err', text: error } : null
 }
 
@@ -111,17 +112,14 @@ function short(iso?: string | null) {
           <td class="td-time" :title="`更新 ${fmt(p.updatedAt)}\n同步 ${fmt(p.source.syncedAt)}`">{{ short(p.updatedAt) }}</td>
           <td class="td-act">
             <div class="actions">
+              <RouterLink v-if="auth.user?.permissions.includes('posts.edit') && p.status !== 'removed'" class="op"
+                :to="{ name: 'admin-post-editor', params: { id: p.id }, query: { start: '1' } }">编辑</RouterLink>
               <button class="op" type="button" @click="preview(p)">预览 <Icon name="external" :size="12" /></button>
-              <div class="menu-anchor">
+              <div v-if="p.status !== 'removed' || p.lock" class="menu-anchor">
                 <button class="op icon-only" type="button" aria-label="更多操作" :aria-expanded="menuFor === p.id"
                   @click.stop="menuFor = menuFor === p.id ? null : p.id">⋯</button>
                 <ul v-if="menuFor === p.id" class="menu" role="menu" @click.stop>
-                  <li v-if="repo && p.status !== 'removed'">
-                    <a :href="editUrl(p)" target="_blank" rel="noopener" role="menuitem" @click="menuFor = null">
-                      <Icon name="external" :size="12" /> 在仓库编辑
-                    </a>
-                  </li>
-                  <li v-if="p.status !== 'removed' || p.lock">
+                  <li>
                     <button type="button" role="menuitem" :class="{ danger: !p.lock }" :disabled="busy" @click="menuFor = null; toggleLock(p)">
                       {{ p.lock ? '解除锁定' : '紧急下线' }}
                     </button>
@@ -150,7 +148,5 @@ function short(iso?: string | null) {
 .status[data-status='locked'] { color: var(--danger); }
 .status[data-status='locked']::before { background: var(--danger); }
 .schedule-at { display: block; font-size: 0.72rem; margin-top: 0.2rem; max-width: 10rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.menu a { display: flex; align-items: center; gap: 0.35rem; width: 100%; padding: 0.45rem 0.75rem; color: var(--text); text-decoration: none; font-size: 0.8rem; white-space: nowrap; }
-.menu a:hover { background: var(--bg-soft); }
 .menu button:disabled { opacity: 0.5; cursor: not-allowed; }
 </style>

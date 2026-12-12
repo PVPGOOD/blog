@@ -4,11 +4,11 @@ import type { Post } from '@/types'
 import { formatDate } from '@/utils/content'
 import { Icon } from '@blog/common/components'
 
-defineProps<{ post: Post; index?: number }>()
+defineProps<{ post: Post; index?: number; compact?: boolean }>()
 </script>
 
 <template>
-  <article class="post-card" :class="{ 'has-cover': !!post.coverImageUrl }">
+  <article class="post-card" :class="{ compact }">
     <RouterLink :to="`/post/${post.slug}`" class="card-link" :aria-label="post.title" />
 
     <!-- 封面 -->
@@ -20,6 +20,11 @@ defineProps<{ post: Post; index?: number }>()
     </div>
 
     <div class="card-body">
+      <component :is="compact ? 'h2' : 'h3'" class="title">
+        <span v-if="typeof index === 'number'" class="num">{{ String(index + 1).padStart(2, '0') }}.</span>
+        {{ post.title }}
+      </component>
+
       <!-- 元信息：分类 + 日期 -->
       <header class="meta">
         <span v-if="post.category" class="cat">
@@ -27,17 +32,15 @@ defineProps<{ post: Post; index?: number }>()
           {{ post.category }}
         </span>
         <span class="dot" v-if="post.category">·</span>
-        <span class="date">{{ formatDate(post.updated || post.date) }}</span>
+        <time :datetime="post.updated || post.date">{{ formatDate(post.updated || post.date) }}</time>
         <span class="dot">·</span>
-        <span class="read"><Icon name="clock" :size="12" /> {{ post.readingTime }} min</span>
+        <template v-if="compact && post.characterCount != null">
+          <span>{{ post.characterCount.toLocaleString('zh-CN') }} 字</span>
+          <span class="dot">·</span>
+        </template>
+        <span class="read"><Icon v-if="!compact" name="clock" :size="12" /> {{ post.readingTime }}{{ compact ? ' 分钟阅读' : ' min' }}</span>
         <span v-if="!post.coverImageUrl && post.featured" class="featured-mini">FEATURED</span>
       </header>
-
-      <!-- 主标题 -->
-      <h3 class="title">
-        <span v-if="typeof index === 'number'" class="num">{{ String(index + 1).padStart(2, '0') }}.</span>
-        {{ post.title }}
-      </h3>
 
       <!-- 副标题（可选） -->
       <p v-if="post.subtitle" class="subtitle">{{ post.subtitle }}</p>
@@ -142,6 +145,7 @@ defineProps<{ post: Post; index?: number }>()
   gap: 0.55rem;
 }
 .meta {
+  order: -1;
   display: inline-flex;
   align-items: center;
   flex-wrap: wrap;
@@ -234,6 +238,43 @@ defineProps<{ post: Post; index?: number }>()
 .tag:hover {
   color: var(--accent);
   border-color: var(--accent);
+}
+
+.post-card.compact {
+  flex-direction: row-reverse;
+  align-items: flex-start;
+  gap: clamp(0.75rem, 3vw, 1.5rem);
+  padding: 1.2rem 0;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  transition: none;
+}
+.compact:hover { transform: none; }
+.compact .card-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: 0.35rem;
+}
+.compact:focus-within .title { color: var(--accent); }
+.compact .card-body {
+  flex: 1;
+  min-width: 0;
+  gap: 0.4rem;
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+.compact .meta { order: 0; }
+.compact .meta .cat, .compact .subtitle { color: var(--text-muted); }
+.compact .cover {
+  flex: 0 0 clamp(4.5rem, 17vw, 8rem);
+  aspect-ratio: 4 / 3;
+  border-radius: 0.45rem;
+}
+.compact .desc {
+  margin-top: 0.15rem;
+  font-size: 0.92rem;
 }
 
 @media (max-width: 720px) {

@@ -1,150 +1,185 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
+import { Icon } from '@blog/common/components'
 import type { TocItem } from '@/composables/useToc'
-import { useReaderSettings } from '@/composables/useReaderSettings'
+import type { TocMode } from '@/composables/useReaderSettings'
 
 const props = defineProps<{
+  mode: Exclude<TocMode, 'hidden'>
   items: TocItem[]
   activeId: string
-  /** 阅读进度 0~1 */
   progress: number
-  /** 保留阅读统计参数，目录只展示进度百分比 */
-  totalWords: number
-  readWords: number
 }>()
+const emit = defineEmits<{ jump: [id: string] }>()
 
-defineEmits<{ jump: [id: string] }>()
+const panelId = useId()
+const panel = ref<HTMLElement | null>(null)
+const list = ref<HTMLOListElement | null>(null)
+const floating = computed(() => props.mode === 'smart')
 
-const { settings } = useReaderSettings()
-const listRef = ref<HTMLElement | null>(null)
+function revealActive() {
+  const scroller = list.value
+  const active = scroller?.querySelector<HTMLElement>('[aria-current="location"]')
+  if (!scroller?.clientHeight || !active) return
 
-const visible = computed(
-  () => settings.tocMode !== 'hidden' && props.items.length > 0
-)
-const progressPct = computed(() => Math.round(props.progress * 100))
+  const bounds = scroller.getBoundingClientRect()
+  const row = active.getBoundingClientRect()
+  if (row.top < bounds.top) scroller.scrollTop += row.top - bounds.top
+  else if (row.bottom > bounds.bottom) scroller.scrollTop += row.bottom - bounds.bottom
+}
 
-watch(
-  () => props.activeId,
-  async () => {
-    await nextTick()
-    const list = listRef.value
-    const active = list?.querySelector<HTMLElement>('.toc-item.active')
-    if (!list || !active) return
+watch(() => props.activeId, revealActive, { flush: 'post' })
 
-    const above = active.offsetTop < list.scrollTop + 24
-    const below = active.offsetTop + active.offsetHeight > list.scrollTop + list.clientHeight - 24
-    if (above || below) {
-      const top = active.offsetTop - list.clientHeight / 2 + active.clientHeight / 2
-      list.scrollTo({ top, behavior: 'smooth' })
-    }
-  }
-)
+function jump(id: string) {
+  if (floating.value) panel.value?.hidePopover()
+  else panel.value?.closest('details')?.removeAttribute('open')
+  emit('jump', id)
+}
 </script>
 
 <template>
-  <section v-if="visible" class="toc" aria-label="文章目录">
-    <header class="toc-head">
-      <span>本文目录</span>
-      <span class="toc-progress">{{ progressPct }}%</span>
-    </header>
+  <component
+    :is="floating ? 'div' : 'details'"
+    class="toc"
+    :class="{ floating }"
+    @toggle="revealActive"
+  >
+    <button v-if="floating" type="button" class="toc-trigger" :popovertarget="panelId">
+      <Icon name="list" :size="15" />
+      目录
+    </button>
+    <summary v-else class="toc-summary">本文目录</summary>
 
-    <ol ref="listRef" class="toc-list">
-      <li
-        v-for="item in items"
-        :key="item.id"
-        :class="['toc-item', `d${item.depth}`, { active: item.id === activeId }]"
-      >
-        <a :href="`#${item.id}`" @click.prevent="$emit('jump', item.id)">
-          {{ item.text }}
-        </a>
-      </li>
-    </ol>
-  </section>
+    <nav
+      :id="panelId"
+      ref="panel"
+      :popover="floating ? 'auto' : undefined"
+      class="toc-panel"
+      aria-label="本文目录"
+      @toggle="revealActive"
+    >
+      <div v-if="floating" class="toc-head">
+        <span>本文目录</span>
+        <span class="toc-progress">{{ Math.round(progress * 100) }}%</span>
+      </div>
+      <ol ref="list" class="toc-list" role="list">
+        <li v-for="item in items" :key="item.id" :class="`d${item.depth}`">
+          <a
+            :href="`#${item.id}`"
+            :aria-current="item.id === activeId ? 'location' : undefined"
+            @click.prevent="jump(item.id)"
+          >{{ item.text }}</a>
+        </li>
+      </ol>
+    </nav>
+  </component>
 </template>
 
 <style scoped>
 .toc {
-  width: 100%;
-  min-width: 0;
+  --toc-edge: 1rem;
+  --toc-trigger-top: 5rem;
+  --toc-trigger-height: 2.5rem;
+  --toc-panel-top: calc(var(--toc-trigger-top) + var(--toc-trigger-height) + 0.5rem);
   color: var(--text-muted);
   font-family: var(--font-display);
+  font-size: 0.875rem;
+}
+
+.toc-summary {
+  width: fit-content;
+  padding-block: 0.5rem;
+  cursor: pointer;
+}
+
+.toc-trigger {
+  position: fixed;
+  z-index: 20;
+  inset-block-start: var(--toc-trigger-top);
+  inset-inline-end: var(--toc-edge);
+  min-height: var(--toc-trigger-height);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-elev-strong);
+  color: var(--text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.toc-trigger:hover,
+.toc-summary:hover { color: var(--text); }
+
+.floating .toc-panel {
+  position: fixed;
+  inset: var(--toc-panel-top) var(--toc-edge) auto auto;
+  width: min(15.5rem, calc(100% - 2 * var(--toc-edge)));
+  margin: 0;
+  padding: 0.55rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 0.65rem;
+  background: var(--bg-elev-strong);
+  color: var(--text-muted);
+  box-shadow: 0 0.5rem 1.75rem rgb(0 0 0 / 14%);
 }
 
 .toc-head {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
-  gap: 1rem;
-  margin: 0 0 0.8rem 1.15rem;
-  padding-bottom: 0.7rem;
+  gap: 0.5rem;
+  padding: 0.35rem 0.55rem 0.5rem;
   border-bottom: 1px solid var(--border);
   color: var(--text);
-  font-size: 0.74rem;
-  font-weight: 700;
-  letter-spacing: 0.14em;
+  font-weight: 650;
 }
 
 .toc-progress {
   color: var(--text-soft);
-  font-size: 0.7rem;
-  font-weight: 500;
-  letter-spacing: 0;
+  font-size: 0.75rem;
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
 }
 
 .toc-list {
-  max-height: calc(100vh - 180px);
+  max-height: min(48dvh, 24rem);
   margin: 0;
-  padding: 0.05rem 0;
-  overflow-x: hidden;
-  overflow-y: auto;
-  list-style: none;
-  border-left: 1px solid var(--border);
-  scrollbar-color: var(--border-strong) transparent;
+  padding: 0.25rem;
+  overflow: auto;
+  overscroll-behavior: contain;
   scrollbar-width: thin;
+  list-style: none;
 }
 
-.toc-list::-webkit-scrollbar { width: 3px; }
-.toc-list::-webkit-scrollbar-thumb {
-  background: var(--border-strong);
-  border-radius: 2px;
-}
-
-.toc-item a {
+.toc-list a {
   display: block;
-  min-width: 0;
-  margin-left: -1px;
-  padding: 0.42rem 0.3rem 0.42rem 1.15rem;
+  padding: 0.3rem 0.45rem;
+  border-radius: 0.25rem;
   overflow-wrap: anywhere;
-  border-left: 2px solid transparent;
+  line-height: 1.4;
   color: var(--text-muted);
-  font-size: 0.84rem;
-  line-height: 1.5;
-  transition: color var(--transition), border-color var(--transition);
 }
 
-.toc-item.d2:not(:first-child) { margin-top: 0.25rem; }
-.toc-item.d2 a {
-  color: var(--text);
-  font-weight: 600;
-}
-
-.toc-item.d3 a {
-  padding-left: 2rem;
-  color: var(--text-muted);
-  font-size: 0.78rem;
-}
-
-.toc-item.d4 a {
-  padding-left: 2.85rem;
-  color: var(--text-soft);
-  font-size: 0.73rem;
-}
-
-.toc-item a:hover { color: var(--text); }
-.toc-item.active a {
-  border-left-color: var(--accent);
+.toc-list .d2 a { font-weight: 650; }
+.toc-list .d3 a { padding-inline-start: 1.2rem; }
+.toc-list .d4 a { padding-inline-start: 1.95rem; }
+.toc-list a:hover { color: var(--text); }
+.toc-list a[aria-current] {
   color: var(--accent);
-  font-weight: 600;
+  background: var(--accent-soft);
+}
+
+@media (max-width: 980px), (max-height: 480px) {
+  .toc { --toc-edge: max(0.75rem, env(safe-area-inset-bottom)); }
+  .toc-trigger {
+    inset-block: auto var(--toc-edge);
+    min-height: max(44px, var(--toc-trigger-height));
+  }
+  .floating .toc-panel {
+    inset: auto var(--toc-edge) calc(var(--toc-edge) + max(44px, var(--toc-trigger-height)) + 0.5rem) auto;
+  }
 }
 </style>
