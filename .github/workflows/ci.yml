@@ -126,6 +126,7 @@ jobs:
             printf 'Unexpected files in publish directory:\n%s\n' "${files[@]}"
             exit 1
           fi
+          cp LICENSE publish/
       - name: Archive Linux output with executable permissions
         if: matrix.variant.self-contained && runner.os == 'Linux'
         run: tar -czf publish.tar.gz -C publish .
@@ -186,6 +187,7 @@ jobs:
           tags: ghcr.io/pvpgood/blog:${{ github.ref_name }}
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.licenses=Apache-2.0
             org.opencontainers.image.version=${{ github.ref_name }}
             org.opencontainers.image.revision=${{ steps.context.outputs.revision }}
           annotations: index:org.opencontainers.image.revision=${{ steps.context.outputs.revision }}
