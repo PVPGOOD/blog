@@ -172,5 +172,6 @@ jobs:
     with:
       tag: ${{ github.ref_name }}
     permissions:
-      contents: read
+      actions: read
+      contents: write
       packages: write
