@@ -1,9 +1,9 @@
 # Blog
 
-[下载](https://github.com/PVPGOOD/blog/releases) · v0.3.0 AOT
+[下载](https://github.com/PVPGOOD/blog/releases) · v0.4.0 AOT
 
-- Windows：[x64](https://github.com/PVPGOOD/blog/releases/download/v0.3.0/blog-api-win-x64-native-aot.zip) · [ARM64](https://github.com/PVPGOOD/blog/releases/download/v0.3.0/blog-api-win-arm64-native-aot.zip)
-- Linux：[x64](https://github.com/PVPGOOD/blog/releases/download/v0.3.0/blog-api-linux-x64-native-aot.tar.gz) · [ARM64](https://github.com/PVPGOOD/blog/releases/download/v0.3.0/blog-api-linux-arm64-native-aot.tar.gz)
+- Windows：[x64](https://github.com/PVPGOOD/blog/releases/download/v0.4.0/blog-api-v0.4.0-win-x64-aot.zip) · [ARM64](https://github.com/PVPGOOD/blog/releases/download/v0.4.0/blog-api-v0.4.0-win-arm64-aot.zip)
+- Linux：[x64](https://github.com/PVPGOOD/blog/releases/download/v0.4.0/blog-api-v0.4.0-linux-x64-aot.tar.gz) · [ARM64](https://github.com/PVPGOOD/blog/releases/download/v0.4.0/blog-api-v0.4.0-linux-arm64-aot.tar.gz)
 - [OCI 镜像](https://github.com/PVPGOOD/blog/pkgs/container/blog)：Linux（amd64 / arm64）
 
 ## Podman 快速开始
@@ -30,7 +30,7 @@ unset admin_password
 
 podman run -d --name blog-local-api --network blog-local -p 127.0.0.1:31080:8080 \
   -e "ConnectionStrings__Blog=$db" -e Site__SiteUrl=http://localhost:31080 \
-  -v blog-local-keys:/data/keys "$image"
+  -v blog-local-keys:/data/keys -v blog-local-drafts:/data/drafts "$image"
 ```
 
 打开 [localhost:31080](http://localhost:31080/)。

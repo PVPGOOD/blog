@@ -173,7 +173,7 @@ public sealed record SiteProfileBody(..., [property: MaxLength(12)] IReadOnlyLis
 
 所有响应带 `X-Api-Version: <version>+<短 commit>`（CORS 已暴露）。
 
-**前后端版本契约**：前台与后台在 `src/api/contract.ts` 写死接受的后端版本范围（当前 `>=0.2.0 <0.3.0`）（`min <= 版本 < below`，忽略预发布后缀），
+**前后端版本契约**：前台与后台在 `src/api/contract.ts` 写死接受的后端版本范围（前台 `>=0.2.0 <0.5.0`，后台 `>=0.4.0 <0.5.0`；忽略预发布后缀），
 每次请求后端都读取响应头 `X-Api-Version` 核对（后台另读一次 `/api/version` 展示 commit 与构建时间）。后端做了不兼容的接口改动时升 minor（0.x 阶段）或 major，前端同步修改范围后再发布。
 非 tag 构建（版本为短 SHA）或本地 `dev` 视为无法判断，只记录不拦截。
 

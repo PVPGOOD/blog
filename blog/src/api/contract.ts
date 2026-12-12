@@ -11,8 +11,8 @@
  */
 import { reactive } from 'vue'
 
-/** 前台只用公开接口，0.3.0 的不兼容改动（文章改由内容仓库管理）只涉及后台接口，两个版本都可用 */
-export const ACCEPTED_BACKEND = { min: '0.2.0', below: '0.4.0' } as const
+/** 前台只使用公开接口，新增字段兼容旧版后端。 */
+export const ACCEPTED_BACKEND = { min: '0.2.0', below: '0.5.0' } as const
 
 export const ACCEPTED_BACKEND_TEXT = `>=${ACCEPTED_BACKEND.min} <${ACCEPTED_BACKEND.below}`
 
