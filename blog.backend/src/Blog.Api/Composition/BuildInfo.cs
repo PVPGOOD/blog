@@ -1,30 +1,31 @@
+using System.Globalization;
 using System.Reflection;
 using System.Runtime.InteropServices;
 
 namespace Blog.Api.Composition;
 
 /// <summary>
-/// 当前进程的构建信息。镜像构建时由 ci/package.sh 写入环境变量：
-///
-///   APP_VERSION  semver tag 去掉 v（非 tag 构建为短 SHA）
-///   GIT_COMMIT   完整 commit
-///   BUILD_TIME   UTC ISO-8601
-///
-/// 本地运行没有这些变量：版本为 dev，commit 取程序集 InformationalVersion 里 + 之后的部分（有的话）。
+/// 当前进程的构建信息。优先使用镜像环境变量，其次使用发布时写入的程序集元数据。
+/// 本地运行默认使用 dev 版本，commit 由程序集 InformationalVersion 提供。
 /// 前端按 <see cref="Version"/> 判断是否在自己接受的后端 tag 范围内。
 /// </summary>
 public static class BuildInfo
 {
     public const string Name = "blog-api";
 
-    public static string Version { get; } = Env("APP_VERSION") ?? "dev";
+    public static string? Tag { get; } = Env("GIT_TAG") ?? AssemblyMetadata("GitTag");
+
+    public static string Version { get; } = Env("APP_VERSION") ?? Tag?.TrimStart('v') ?? "dev";
 
     public static string? Commit { get; } = Env("GIT_COMMIT") ?? AssemblyCommit();
 
     public static string? ShortCommit { get; } = Commit is { Length: > 8 } c ? c[..8] : Commit;
 
-    public static DateTimeOffset? BuildTime { get; } =
-        DateTimeOffset.TryParse(Env("BUILD_TIME"), out var t) ? t.ToUniversalTime() : null;
+    public static DateTimeOffset? BuildTime { get; } = DateTimeOffset.TryParse(
+        Env("BUILD_TIME") ?? AssemblyMetadata("BuildTime"),
+        CultureInfo.InvariantCulture,
+        DateTimeStyles.AssumeUniversal,
+        out var t) ? t.ToUniversalTime() : null;
 
     public static DateTimeOffset StartedAt { get; } = DateTimeOffset.UtcNow;
 
@@ -46,7 +47,11 @@ public static class BuildInfo
     public const string HeaderName = "X-Api-Version";
 
     private static string? Env(string name) =>
-        Environment.GetEnvironmentVariable(name) is { Length: > 0 } v ? v.Trim() : null;
+        Environment.GetEnvironmentVariable(name)?.Trim() is { Length: > 0 } value ? value : null;
+
+    private static string? AssemblyMetadata(string key) =>
+        typeof(BuildInfo).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+            .FirstOrDefault(attribute => attribute.Key == key)?.Value;
 
     private static string? AssemblyCommit()
     {

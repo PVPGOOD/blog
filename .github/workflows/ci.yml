@@ -82,6 +82,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes clang zlib1g-dev
       - name: Publish API
+        env:
+          BlogGitTag: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
         run: >-
           dotnet publish blog.backend/src/Blog.Api/Blog.Api.csproj
           --configuration Release
