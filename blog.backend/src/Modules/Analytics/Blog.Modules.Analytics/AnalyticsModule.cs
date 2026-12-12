@@ -32,6 +32,7 @@ public sealed class AnalyticsModule : IModule
         services.AddSingleton<ICrawlerLog>(sp => sp.GetRequiredService<CrawlerHitWriter>());
         services.AddHostedService(sp => sp.GetRequiredService<CrawlerHitWriter>());
         services.AddScheduledJob<CrawlerHitRetentionJob>();
+        services.AddScheduledJob<VisitDetailsRetentionJob>();
     }
 }
 
@@ -52,11 +53,37 @@ internal sealed class AnalyticsService(SqlDatabase db, IRequestContext context, 
 
         var (device, isBot) = TrafficClassifier.ClassifyUserAgent(context.UserAgent);
         var source = TrafficClassifier.ClassifySource(command.Referrer, context.Host, command.UtmSource, command.UtmMedium);
-        var sessionToken = context.AnonToken ?? Hashing.ShortHash($"{context.IpHash}:{context.UserAgent}", 24);
-        var now = clock.GetUtcNow();
+        var receivedAt = clock.GetUtcNow();
+        var visitorId = command.VisitorId;
+        string sessionToken;
+        if (visitorId is null)
+        {
+            // 旧前台继续可用；新前台仅在同意后发送独立的统计标识。
+            sessionToken = context.AnonToken ?? Hashing.ShortHash($"{context.IpHash}:{context.UserAgent}", 24);
+        }
+        else
+        {
+            if (visitorId.Length != 34 || visitorId[1] != ':' || visitorId[0] is not ('c' or 'f' or 'm')
+                || !visitorId[2..].All(Uri.IsHexDigit))
+                return new TrackResult(false, false, isBot);
 
-        // 一次查询同时判断冷却期内重复上报与 30 分钟内是否已计过独立浏览
-        var recent = await db.QueryFirstAsync("""
+            var scope = visitorId[0] == 'f' ? $"{context.Host}:{receivedAt:yyyy-MM-dd}" : context.Host;
+            sessionToken = Hashing.Sha256Hex($"analytics:{scope}:{visitorId.ToLowerInvariant()}");
+        }
+
+        PostRef? post = null;
+        if (path.StartsWith("/post/", StringComparison.Ordinal))
+        {
+            var slug = Uri.UnescapeDataString(path[6..].Split('?', '#')[0]);
+            if (Slugs.IsValid(slug)) post = await posts.FindBySlugAsync(slug, ct);
+        }
+
+        // 同一浏览器的多个标签页可能同时上报：锁住该标识和路径，再查重并写入。
+        await using var tx = await db.BeginAsync(ct);
+        await tx.ExecuteAsync("SELECT pg_advisory_xact_lock(hashtextextended(@key, 0))", ct,
+            p => p.Add("key", $"analytics:{sessionToken}:{path}"));
+        var now = clock.GetUtcNow();
+        var recent = await tx.QueryFirstAsync("""
             SELECT
                 bool_or(created_at >= @cooldown_from) AS in_cooldown,
                 bool_or(is_unique AND created_at >= @unique_from) AS seen
@@ -67,29 +94,26 @@ internal sealed class AnalyticsService(SqlDatabase db, IRequestContext context, 
             .Add("session", sessionToken).Add("path", path));
         if (recent?.InCooldown == true) return new TrackResult(false, false, isBot);
         var unique = recent?.Seen != true;
+        var visitIp = visitorId is not null && !isBot ? command.VisitIp : null;
+        var userAgent = visitIp is not null || isBot || visitorId is null
+            ? Hashing.Truncate(context.UserAgent, visitIp is null ? 256 : 512)
+            : null;
 
-        PostRef? post = null;
-        if (path.StartsWith("/post/", StringComparison.Ordinal))
-        {
-            var slug = Uri.UnescapeDataString(path[6..].Split('?', '#')[0]);
-            if (Slugs.IsValid(slug)) post = await posts.FindBySlugAsync(slug, ct);
-        }
-
-        await using var tx = await db.BeginAsync(ct);
         await tx.ExecuteAsync("""
             INSERT INTO analytics.page_views
                 (id, path, post_id, post_slug, title, referrer, source_type, source_name, utm_source, utm_medium, utm_campaign,
-                 ip_hash, user_agent, device_type, is_bot, session_token, is_unique, created_at)
+                 ip_hash, user_agent, device_type, is_bot, session_token, is_unique, created_at, visit_ip)
             VALUES
                 (@id, @path, @post_id, @post_slug, @title, @referrer, @source_type, @source_name, @utm_source, @utm_medium, @utm_campaign,
-                 @ip_hash, @user_agent, @device_type, @is_bot, @session_token, @is_unique, @created_at)
+                 @ip_hash, @user_agent, @device_type, @is_bot, @session_token, @is_unique, @created_at, CAST(@visit_ip AS inet))
             """, ct, p => p
             .Add("id", Guid.NewGuid()).Add("path", path).Add("post_id", post?.Id).Add("post_slug", post?.Slug)
             .Add("title", Hashing.Truncate(command.Title, 200)).Add("referrer", Hashing.Truncate(command.Referrer, 1024))
             .Add("source_type", source.Type).Add("source_name", source.Name)
             .Add("utm_source", Hashing.Truncate(command.UtmSource, 80)).Add("utm_medium", Hashing.Truncate(command.UtmMedium, 80))
             .Add("utm_campaign", Hashing.Truncate(command.UtmCampaign, 80))
-            .Add("ip_hash", context.IpHash).Add("user_agent", Hashing.Truncate(context.UserAgent, 256)).Add("device_type", device)
+            .Add("ip_hash", visitorId is null ? context.IpHash : null)
+            .Add("visit_ip", visitIp).Add("user_agent", userAgent).Add("device_type", device)
             .Add("is_bot", isBot).Add("session_token", sessionToken).Add("is_unique", unique).Add("created_at", now));
 
         if (unique && !isBot && post is { Status: PostStatus.Published })
@@ -109,24 +133,71 @@ internal sealed class AnalyticsService(SqlDatabase db, IRequestContext context, 
 
 internal sealed class AnalyticsQueries(SqlDatabase db, IPostLookup posts, TimeProvider clock) : IAnalyticsQueries
 {
+    public async Task<AnalyticsIpPage> VisitIpsAsync(int days, int page, CancellationToken ct)
+    {
+        const int pageSize = 25;
+        var since = clock.GetUtcNow().AddDays(-Math.Clamp(days, 1, VisitDetailsRetentionJob.RetentionDays));
+        var offset = (Math.Clamp(page, 1, 1000) - 1) * pageSize;
+        var rows = await db.QueryAsync("""
+            WITH ranked_ips AS (
+                SELECT visit_ip, count(*) FILTER (WHERE is_unique) AS views,
+                       count(*) FILTER (WHERE NOT is_unique) AS repeats, max(created_at) AS last_seen
+                FROM analytics.page_views
+                WHERE visit_ip IS NOT NULL AND created_at >= @since
+                GROUP BY visit_ip
+                ORDER BY last_seen DESC, visit_ip
+                LIMIT @limit OFFSET @offset
+            )
+            SELECT host(ip.visit_ip) AS address, ip.views, ip.repeats, ip.last_seen, ARRAY(
+                SELECT user_agent FROM analytics.page_views AS recent
+                WHERE recent.visit_ip = ip.visit_ip AND recent.created_at >= @since AND user_agent IS NOT NULL
+                GROUP BY user_agent ORDER BY max(created_at) DESC, user_agent LIMIT 5
+            ) AS agents, latest.path, latest.source_type, latest.source_name, latest.user_agent
+            FROM ranked_ips AS ip
+            JOIN LATERAL (
+                SELECT path, source_type, source_name, user_agent
+                FROM analytics.page_views
+                WHERE visit_ip = ip.visit_ip AND created_at >= @since
+                ORDER BY created_at DESC, id DESC LIMIT 1
+            ) AS latest ON true
+            ORDER BY ip.last_seen DESC, ip.visit_ip
+            """, r => new AnalyticsIp(r.Str("address"), (int)r.Long("views"), (int)r.Long("repeats"),
+            r.Time("last_seen"), r.GetFieldValue<string[]>(4))
+            {
+                LatestPath = r.Str("path"),
+                LatestSourceType = r.Str("source_type"),
+                LatestSourceName = r.StrN("source_name"),
+                LatestUserAgent = r.StrN("user_agent"),
+            }, ct,
+            p => p.Add("since", since).Add("limit", pageSize + 1).Add("offset", offset));
+        return new AnalyticsIpPage(rows.Take(pageSize).ToList(), rows.Count > pageSize);
+    }
+
     public async Task<AnalyticsOverview> OverviewAsync(int days, CancellationToken ct)
     {
         days = Math.Clamp(days, 1, 365);
-        var since = clock.GetUtcNow().AddDays(-days);
+        var now = clock.GetUtcNow();
+        var since = now.AddDays(-days);
+        var ipSince = now.AddDays(-Math.Min(days, VisitDetailsRetentionJob.RetentionDays));
 
         var totals = await db.QueryFirstAsync("""
             SELECT
                 count(*) FILTER (WHERE NOT is_bot)                    AS total,
                 count(*) FILTER (WHERE NOT is_bot AND is_unique)      AS unique_views,
                 count(DISTINCT session_token) FILTER (WHERE NOT is_bot) AS visitors,
-                count(*) FILTER (WHERE is_bot)                        AS bots
+                count(*) FILTER (WHERE is_bot)                        AS bots,
+                count(DISTINCT visit_ip) FILTER (WHERE NOT is_bot AND created_at >= @ip_since) AS unique_ips
             FROM analytics.page_views
             WHERE created_at >= @since
-            """, r => new Totals(r.Long("total"), r.Long("unique_views"), r.Long("visitors"), r.Long("bots")), ct, p => p.Add("since", since));
+            """, r => new Totals(r.Long("total"), r.Long("unique_views"), r.Long("visitors"), r.Long("bots"), r.Long("unique_ips")), ct,
+            p => p.Add("since", since).Add("ip_since", ipSince));
 
         var sources = await CountByAsync("source_type", since, ct);
         var devices = await CountByAsync("device_type", since, ct);
-        return new AnalyticsOverview(days, (int)totals!.Total, (int)totals.Unique, (int)totals.Visitors, (int)totals.Bots, sources, devices);
+        return new AnalyticsOverview(days, (int)totals!.Total, (int)totals.Unique, (int)totals.Visitors, (int)totals.Bots, sources, devices)
+        {
+            UniqueIps = (int)totals.UniqueIps,
+        };
     }
 
     /// <summary>独立浏览按列分组计数；列名只能是代码常量。</summary>
@@ -185,11 +256,42 @@ internal sealed class AnalyticsQueries(SqlDatabase db, IPostLookup posts, TimePr
             """, r => new TopRow(r.Uuid("post_id"), r.StrN("slug"), (int)r.Long("views"), (int)r.Long("repeats"), (int)r.Long("visitors")), ct,
             p => p.Add("since", since).Add("limit", limit));
 
-        var refs = await posts.FindManyAsync(rows.Select(r => r.PostId), ct);
-        return rows.Select(r => refs.TryGetValue(r.PostId, out var p)
-                ? new TopPost(r.PostId, p.Slug, p.Title, r.Views, r.Repeats, r.Visitors)
-                : new TopPost(r.PostId, r.Slug ?? string.Empty, r.Slug ?? "(已删除)", r.Views, r.Repeats, r.Visitors))
-            .ToList();
+        if (rows.Count == 0) return [];
+        var ids = rows.Select(row => row.PostId).ToArray();
+        var refs = await posts.FindManyAsync(ids, ct);
+        var ranked = rows.Select(row => refs.TryGetValue(row.PostId, out var post)
+            ? new TopPost(row.PostId, post.Slug, post.Title, row.Views, row.Repeats, row.Visitors)
+            : new TopPost(row.PostId, row.Slug ?? string.Empty, row.Slug ?? "（已删除）", row.Views, row.Repeats, row.Visitors)).ToList();
+
+        var sources = await db.QueryAsync("""
+            SELECT post_id, source_type, source_name, count
+            FROM (
+                SELECT post_id, source_type, source_name, count(*) AS count,
+                       row_number() OVER (PARTITION BY post_id ORDER BY count(*) DESC, source_type, source_name) AS rank
+                FROM analytics.page_views
+                WHERE created_at >= @since AND NOT is_bot AND is_unique AND post_id = ANY(@ids)
+                GROUP BY post_id, source_type, source_name
+            ) AS ranked_sources
+            WHERE rank <= 5
+            ORDER BY post_id, rank
+            """, r => (PostId: r.Uuid("post_id"), Source: new SourceStat(r.Str("source_type"), r.StrN("source_name"), (int)r.Long("count"))),
+            ct, p => p.Add("since", since).Add("ids", ids));
+        var byPost = sources.ToLookup(row => row.PostId, row => row.Source);
+
+        var paths = ranked.Select(post => "/post/" + Uri.EscapeDataString(post.Slug)).ToArray();
+        var crawls = await db.QueryAsync("""
+            SELECT path, count(*) AS hits
+            FROM analytics.crawler_hits
+            WHERE created_at >= @since AND category <> 'tool' AND path = ANY(@paths)
+            GROUP BY path
+            """, r => (Path: r.Str("path"), Hits: (int)r.Long("hits")), ct,
+            p => p.Add("since", since).Add("paths", paths));
+        var byPath = crawls.ToDictionary(row => row.Path, row => row.Hits);
+        return ranked.Select((post, index) => post with
+        {
+            Sources = byPost[post.PostId!.Value].ToList(),
+            CrawlerHits = byPath.GetValueOrDefault(paths[index]),
+        }).ToList();
     }
 
     public async Task<IReadOnlyList<SourceStat>> SourcesAsync(int days, int limit, CancellationToken ct)
@@ -239,7 +341,7 @@ internal sealed class AnalyticsQueries(SqlDatabase db, IPostLookup posts, TimePr
 
     private DateTimeOffset Since(int days) => clock.GetUtcNow().AddDays(-Math.Clamp(days, 1, 365));
 
-    private sealed record Totals(long Total, long Unique, long Visitors, long Bots);
+    private sealed record Totals(long Total, long Unique, long Visitors, long Bots, long UniqueIps);
 
     private sealed record TopRow(Guid PostId, string? Slug, int Views, int Repeats, int Visitors);
 }

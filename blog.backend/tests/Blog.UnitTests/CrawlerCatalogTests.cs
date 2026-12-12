@@ -17,7 +17,9 @@ public sealed class CrawlerCatalogTests
     [InlineData("TelegramBot (like TwitterBot)", "TelegramBot", "social")]
     [InlineData("Mozilla/5.0 (compatible; AhrefsBot/7.0; +http://ahrefs.com/robot/)", "AhrefsBot", "seo")]
     [InlineData("SomeNewCrawler/1.0 (+https://example.com/crawler)", "其它爬虫", "other")]
-    public void Known_crawlers_are_classified(string userAgent, string name, string category)
+    [InlineData("curl/8.12.1", "curl", "tool")]
+    [InlineData("Wget/1.25.0", "wget", "tool")]
+    public void Known_automated_clients_are_classified(string userAgent, string name, string category)
     {
         var crawler = CrawlerCatalog.Classify(userAgent);
         Assert.NotNull(crawler);

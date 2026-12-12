@@ -3,6 +3,12 @@ namespace Blog.Modules.Analytics;
 /// <summary>来源与设备识别：utm 优先，其次按 referrer 域名匹配搜索引擎/社交平台，最后视为直接访问。</summary>
 internal static class TrafficClassifier
 {
+    private static readonly Dictionary<string, string> Assistants = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["chatgpt"] = "ChatGPT", ["chatgpt.com"] = "ChatGPT", ["www.chatgpt.com"] = "ChatGPT",
+        ["chat.openai.com"] = "ChatGPT", ["gemini"] = "Gemini", ["gemini.google.com"] = "Gemini",
+    };
+
     private static readonly Dictionary<string, string> SearchEngines = new(StringComparer.OrdinalIgnoreCase)
     {
         ["google.com"] = "Google", ["www.google.com"] = "Google", ["google.com.hk"] = "Google", ["google.co.jp"] = "Google",
@@ -47,6 +53,10 @@ internal static class TrafficClassifier
     {
         if (!string.IsNullOrWhiteSpace(utmSource))
         {
+            var source = utmSource.Trim();
+            if (Assistants.TryGetValue(source, out var assistant)) return new Source("ai", assistant);
+            if (source.Equals("google", StringComparison.OrdinalIgnoreCase) || SearchEngines.TryGetValue(source, out var taggedEngine) && taggedEngine == "Google")
+                return new Source("search", "Google");
             var type = (utmMedium ?? string.Empty).ToLowerInvariant() switch
             {
                 "cpc" or "ppc" or "search" or "organic" => "search",
@@ -54,7 +64,7 @@ internal static class TrafficClassifier
                 "email" or "newsletter" => "email",
                 _ => "link",
             };
-            return new Source(type, utmSource.Length > 80 ? utmSource[..80] : utmSource);
+            return new Source(type, source.Length > 80 ? source[..80] : source);
         }
 
         if (!string.IsNullOrWhiteSpace(referrer) && Uri.TryCreate(referrer, UriKind.Absolute, out var uri))
@@ -63,6 +73,7 @@ internal static class TrafficClassifier
             if (!string.IsNullOrEmpty(currentHost)
                 && (string.Equals(host, currentHost, StringComparison.OrdinalIgnoreCase) || host.EndsWith("." + currentHost, StringComparison.OrdinalIgnoreCase)))
                 return new Source("internal", host);
+            if (Assistants.TryGetValue(host, out var assistant)) return new Source("ai", assistant);
             if (SearchEngines.TryGetValue(host, out var engine)) return new Source("search", engine);
             if (Social.TryGetValue(host, out var social)) return new Source("social", social);
             return new Source("link", host.Length > 80 ? host[..80] : host);
@@ -75,7 +86,8 @@ internal static class TrafficClassifier
     {
         if (string.IsNullOrWhiteSpace(userAgent)) return ("other", true);
         var ua = userAgent.ToLowerInvariant();
-        if (BotKeywords.Any(ua.Contains) || ua.Length < 16) return ("bot", true);
+        if (CrawlerCatalog.Classify(userAgent)?.Category is "ai" or "search" or "seo" or "tool"
+            || BotKeywords.Any(ua.Contains) || ua.Length < 16) return ("bot", true);
 
         var browser = ua.Contains("mozilla") || ua.Contains("safari") || ua.Contains("chrome") || ua.Contains("firefox")
                       || ua.Contains("edg/") || ua.Contains("opera") || ua.Contains("opr/");

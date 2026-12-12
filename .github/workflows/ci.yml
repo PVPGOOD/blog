@@ -1,0 +1,102 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [public, main]
+  push:
+    branches: [public, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: Frontend (${{ matrix.workspace }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        workspace: [blog, blog-dashboard]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Test shared code and Obsidian plugin
+        if: matrix.workspace == 'blog'
+        run: |
+          npm run check -w blog-common
+          npm --prefix blog-obsidian test
+      - run: npm run build -w blog-common
+      - run: npm run check -w ${{ matrix.workspace }}
+      - run: npm run build -w ${{ matrix.workspace }}
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ${{ matrix.workspace }}
+          path: ${{ matrix.workspace }}/dist/
+          if-no-files-found: error
+
+  backend-tests:
+    name: Backend tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        id: dotnet
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet new globaljson --sdk-version ${{ steps.dotnet.outputs.dotnet-version }}
+      - run: dotnet test Blog.slnx --configuration Release
+
+  backend-build:
+    name: Backend (${{ matrix.target.rid }}, ${{ matrix.variant.name }})
+    runs-on: ${{ matrix.target.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - { rid: linux-arm64, runner: ubuntu-24.04-arm }
+          - { rid: win-arm64, runner: windows-11-arm }
+          - { rid: win-x64, runner: windows-latest }
+        variant:
+          - { name: native-aot, aot: true, self-contained: true }
+          - { name: jit-self-contained, aot: false, self-contained: true }
+          - { name: jit-framework-dependent, aot: false, self-contained: false }
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        id: dotnet
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet new globaljson --sdk-version ${{ steps.dotnet.outputs.dotnet-version }}
+      - name: Install Linux NativeAOT dependencies
+        if: runner.os == 'Linux' && matrix.variant.aot
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes clang zlib1g-dev
+      - name: Publish API
+        env:
+          BlogGitTag: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: >-
+          dotnet publish blog.backend/src/Blog.Api/Blog.Api.csproj
+          --configuration Release
+          --runtime ${{ matrix.target.rid }}
+          --self-contained ${{ matrix.variant.self-contained }}
+          -p:PublishAot=${{ matrix.variant.aot }}
+          -p:EnableRequestDelegateGenerator=true
+          --output publish
+      - name: Archive Linux output with executable permissions
+        if: runner.os == 'Linux'
+        run: tar -czf publish.tar.gz -C publish .
+      - uses: actions/upload-artifact@v6
+        with:
+          name: blog-api-${{ matrix.target.rid }}-${{ matrix.variant.name }}
+          path: ${{ runner.os == 'Linux' && 'publish.tar.gz' || 'publish/' }}
+          if-no-files-found: error

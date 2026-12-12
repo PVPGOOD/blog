@@ -1,7 +1,7 @@
 /** 坐标轴刻度：0 起、取「好看」的步长（1/2/5×10^n），返回 [0, step, 2·step, …, max] */
 export function niceTicks(maxValue: number, count = 4): number[] {
   if (maxValue <= 0) return [0, 1]
-  const rough = maxValue / count
+  const rough = Math.max(1, maxValue / count)
   const pow = 10 ** Math.floor(Math.log10(rough))
   const step = [1, 2, 5, 10].map((m) => m * pow).find((s) => s >= rough) ?? 10 * pow
   const ticks: number[] = []

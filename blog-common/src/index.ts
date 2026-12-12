@@ -4,3 +4,4 @@ export { escapeHtml, isHttpUrl, safeDecode, safeImageSrc, safeLocalPath, safeUrl
 export { renderMarkdown, type RenderOptions } from './markdown'
 export { avatarHue, avatarLetter, isoDate, relativeTime, shortDate } from './format'
 export { getTheme, themeOrder, themes, type ThemeKey, type ThemeMeta, type ThemeTokens } from './themes'
+export { postPreviewPath, postPreviewChannel, type PostPreviewMessage, type PreviewPost } from './postPreview'

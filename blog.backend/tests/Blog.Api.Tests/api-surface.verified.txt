@@ -7,6 +7,7 @@ GET     /api/admin/analytics/referrers           AdminRead    admin    analytics
 GET     /api/admin/analytics/sources             AdminRead    admin    analytics.read                admin             0     -                 off       off
 GET     /api/admin/analytics/timeline            AdminRead    admin    analytics.read                admin             0     -                 off       off
 GET     /api/admin/analytics/top-posts           AdminRead    admin    analytics.read                admin             0     -                 off       off
+GET     /api/admin/analytics/visit-ips           AdminRead    admin    analytics.read                admin             0     -                 off       off
 GET     /api/admin/audit                         AdminRead    admin    audit.read                    admin             0     -                 off       off
 GET     /api/admin/comments/                     AdminRead    admin    comments.moderate             admin             0     -                 off       off
 DELETE  /api/admin/comments/{id:guid}            AdminWrite   admin    comments.moderate             admin             2M    log-only          off       comment.admin-delete

@@ -78,7 +78,6 @@ async function onLogout() {
 const items = [
   { to: '/admin', icon: 'home', label: '概览', exact: true },
   { to: '/admin/posts', icon: 'list', label: '文章' },
-  { to: '/admin/content', icon: 'git', label: '内容仓库' },
   { to: '/admin/categories', icon: 'folder', label: '分类' },
   { to: '/admin/comments', icon: 'message', label: '评论' },
   { to: '/admin/analytics', icon: 'sliders', label: '流量分析' },
@@ -102,12 +101,12 @@ function isActive(it: { to: string; exact?: boolean }) {
       <div class="brand">
         <a :href="siteUrl" class="brand-link" title="返回前台">
           <Icon name="arrow-left" :size="14" />
-          <span>{{ '前台' }}</span>
+          <span>前台</span>
         </a>
-        <span class="brand-name">Admin</span>
+        <span class="brand-name">博客管理</span>
       </div>
 
-      <nav class="nav">
+      <nav class="nav" aria-label="后台导航">
         <RouterLink
           v-for="it in items"
           :key="it.to"
@@ -138,7 +137,7 @@ function isActive(it: { to: string; exact?: boolean }) {
         </dl>
         <div class="row">
           <ThemeToggle />
-          <button class="logout" type="button" @click="onLogout" title="退出登录">
+          <button class="op danger" type="button" @click="onLogout" title="退出登录">
             <Icon name="reset" :size="13" />
             <span>退出</span>
           </button>
@@ -159,29 +158,30 @@ function isActive(it: { to: string; exact?: boolean }) {
 <style scoped>
 .admin-shell {
   display: grid;
-  grid-template-columns: 240px 1fr;
+  grid-template-columns: 12.5rem minmax(0, 1fr);
   min-height: 100vh;
   background: var(--bg);
   font-family: var(--font-display);
 }
 
 .side {
-  background: var(--bg-elev);
-  border-right: 1px dashed var(--border-strong);
-  padding: 1.2rem 1rem;
+  border-inline-end: 1px dashed var(--border-strong);
+  padding: 1.5rem 1rem 1rem;
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 0.85rem;
   position: sticky;
   top: 0;
-  height: 100vh;
+  height: 100dvh;
+  overflow-y: auto;
 }
 
 .brand {
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
-  padding-bottom: 0.8rem;
+  align-items: flex-start;
+  padding: 0 0.55rem 0.9rem;
   border-bottom: 1px dashed var(--border);
 }
 .brand-link {
@@ -194,7 +194,7 @@ function isActive(it: { to: string; exact?: boolean }) {
 .brand-link:hover { color: var(--accent); }
 .brand-name {
   font-size: 1.05rem;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--text);
 }
@@ -209,18 +209,19 @@ function isActive(it: { to: string; exact?: boolean }) {
   display: inline-flex;
   align-items: center;
   gap: 0.55rem;
-  padding: 0.5rem 0.7rem;
-  border-radius: 6px;
+  padding: 0.42rem 0.55rem;
+  border-inline-start: 2px solid transparent;
+  border-radius: 0 var(--radius) var(--radius) 0;
   font-size: 0.86rem;
   color: var(--text-muted);
-  transition: all var(--transition);
+  transition: color var(--transition), background-color var(--transition);
 }
 .nav-item:hover {
   background: var(--bg-soft);
   color: var(--text);
 }
 .nav-item.active {
-  background: var(--accent-soft);
+  border-inline-start-color: var(--accent);
   color: var(--accent);
   font-weight: 600;
 }
@@ -242,7 +243,7 @@ function isActive(it: { to: string; exact?: boolean }) {
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
-  padding-top: 0.8rem;
+  padding: 0.8rem 0.55rem 0;
   border-top: 1px dashed var(--border);
 }
 .user {
@@ -267,19 +268,6 @@ function isActive(it: { to: string; exact?: boolean }) {
   align-items: center;
   justify-content: space-between;
   gap: 0.4rem;
-}
-.logout {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  padding: 0.35rem 0.7rem;
-  background: transparent;
-  border: 1px dashed var(--border-strong);
-  border-radius: 999px;
-  font-family: var(--font-display);
-  font-size: 0.74rem;
-  color: var(--text-muted);
-  cursor: pointer;
 }
 .build {
   display: flex;
@@ -307,7 +295,6 @@ function isActive(it: { to: string; exact?: boolean }) {
   color: var(--danger);
   font-size: 0.84rem;
 }
-.logout:hover { color: var(--danger); border-color: var(--danger); border-style: solid; }
 
 .content {
   padding: 1.6rem 1.8rem 3rem;
@@ -327,20 +314,37 @@ function isActive(it: { to: string; exact?: boolean }) {
   .side {
     position: static;
     height: auto;
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
+    overflow: visible;
+    border-inline-end: none;
+    border-bottom: 1px dashed var(--border-strong);
     gap: 0.75rem;
+  }
+  .brand {
+    flex-direction: row-reverse;
+    justify-content: space-between;
+    align-items: baseline;
   }
   .nav {
     flex-direction: row;
     flex-wrap: wrap;
-    gap: 0.3rem;
+    gap: 0.15rem 0.3rem;
+  }
+  .nav-item {
+    border-inline-start: 0;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+  }
+  .nav-item.active {
+    border-bottom-color: var(--accent);
   }
   .side-foot {
-    border-top: none;
-    padding-top: 0;
-    margin-left: auto;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .content {
+    padding-inline: 1rem;
   }
 }
 </style>

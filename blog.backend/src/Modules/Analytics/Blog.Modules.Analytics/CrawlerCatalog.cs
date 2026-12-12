@@ -89,11 +89,14 @@ internal static class CrawlerCatalog
         ("serpstatbot", new("SerpstatBot", "seo")),
         ("blexbot", new("BLEXBot", "seo")),
         ("barkrowler", new("Barkrowler", "seo")),
+
+        ("curl/", new("curl", "tool")),
+        ("wget/", new("wget", "tool")),
     ];
 
     private static readonly string[] GenericNeedles = ["bot", "spider", "crawler", "crawl", "slurp", "archiver", "fetcher"];
 
-    /// <summary>识别不出时返回 null（普通浏览器、脚本等不记录）。</summary>
+    /// <summary>识别不出时返回 null。</summary>
     public static Crawler? Classify(string? userAgent)
     {
         if (string.IsNullOrWhiteSpace(userAgent)) return null;

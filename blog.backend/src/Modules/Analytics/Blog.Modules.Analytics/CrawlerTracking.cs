@@ -116,7 +116,7 @@ internal sealed class CrawlerQueries(SqlDatabase db, TimeProvider clock) : ICraw
                    count(*) FILTER (WHERE category = 'seo')    AS seo,
                    count(*) FILTER (WHERE category = 'other')  AS other
             FROM analytics.crawler_hits
-            WHERE created_at >= @since
+            WHERE created_at >= @since AND category <> 'tool'
             GROUP BY 1
             """, r => new CrawlerDay(r.Str("day"), (int)r.Long("search"), (int)r.Long("ai"), (int)r.Long("social"), (int)r.Long("seo"), (int)r.Long("other")), ct,
             p => p.Add("since", since));
@@ -126,28 +126,38 @@ internal sealed class CrawlerQueries(SqlDatabase db, TimeProvider clock) : ICraw
             .Select(d => byDay.TryGetValue(d, out var v) ? v : new CrawlerDay(d, 0, 0, 0, 0, 0))
             .ToList();
 
-        var paths = await db.QueryAsync("""
+        var paths = await TopPathsAsync(since, postsOnly: false, ct);
+        var postPaths = await TopPathsAsync(since, postsOnly: true, ct);
+        var recent = await db.QueryAsync("""
+            SELECT crawler, category, path, status, created_at
+            FROM analytics.crawler_hits
+            WHERE created_at >= @since AND category <> 'tool'
+            ORDER BY created_at DESC, id DESC
+            LIMIT 20
+            """, r => new CrawlerHitView(r.Str("crawler"), r.Str("category"), r.Str("path"), r.Int("status"), r.Time("created_at")), ct,
+            p => p.Add("since", since));
+
+        var bots = crawlers.Where(c => c.Category != "tool").ToList();
+        return new CrawlerReport(days, bots.Sum(c => c.Hits), bots, timeline, paths, recent)
+        {
+            TopPostPaths = postPaths,
+            HttpTools = crawlers.Where(c => c.Category == "tool").ToList(),
+        };
+    }
+
+    private Task<List<CrawlerPath>> TopPathsAsync(DateTimeOffset since, bool postsOnly, CancellationToken ct)
+        => db.QueryAsync("""
             SELECT h.path, count(*) AS hits, count(DISTINCT h.crawler) AS crawlers,
                    (SELECT h2.status FROM analytics.crawler_hits h2
-                    WHERE h2.path = h.path AND h2.created_at >= @since
+                    WHERE h2.path = h.path AND h2.created_at >= @since AND h2.category <> 'tool'
                     ORDER BY h2.created_at DESC, h2.id DESC LIMIT 1) AS last_status
             FROM analytics.crawler_hits h
-            WHERE h.created_at >= @since
+            WHERE h.created_at >= @since AND h.category <> 'tool' AND (NOT @posts_only OR h.path ~ '^/post/[^/]+$')
             GROUP BY h.path
             ORDER BY hits DESC, h.path
             LIMIT 15
             """, r => new CrawlerPath(r.Str("path"), (int)r.Long("hits"), (int)r.Long("crawlers"), r.Int("last_status")), ct,
-            p => p.Add("since", since));
-
-        var recent = await db.QueryAsync("""
-            SELECT crawler, category, path, status, created_at
-            FROM analytics.crawler_hits
-            ORDER BY created_at DESC, id DESC
-            LIMIT 20
-            """, r => new CrawlerHitView(r.Str("crawler"), r.Str("category"), r.Str("path"), r.Int("status"), r.Time("created_at")), ct);
-
-        return new CrawlerReport(days, crawlers.Sum(c => c.Hits), crawlers, timeline, paths, recent);
-    }
+            p => p.Add("since", since).Add("posts_only", postsOnly));
 }
 
 /// <summary>爬虫明细只保留 180 天。</summary>

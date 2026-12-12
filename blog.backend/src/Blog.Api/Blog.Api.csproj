@@ -15,6 +15,17 @@
     <DefineConstants>$(DefineConstants);NATIVE_AOT</DefineConstants>
   </PropertyGroup>
 
+  <!-- 发布产物离开 CI 环境后仍能报告构建信息；普通增量构建不生成时间戳。 -->
+  <PropertyGroup Condition="'$(_IsPublishing)' == 'true'">
+    <BlogBuildTime>$([System.DateTime]::UtcNow.ToString('O'))</BlogBuildTime>
+    <BlogGitTag Condition="'$(BlogGitTag)' == ''">$(CI_COMMIT_TAG)</BlogGitTag>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(_IsPublishing)' == 'true'">
+    <AssemblyMetadata Include="BuildTime" Value="$(BlogBuildTime)" />
+    <AssemblyMetadata Include="GitTag" Value="$(BlogGitTag)" Condition="'$(BlogGitTag)' != ''" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\Blog.BuildingBlocks\Blog.BuildingBlocks.csproj" />
     <ProjectReference Include="..\Modules\Identity\Blog.Modules.Identity\Blog.Modules.Identity.csproj" />

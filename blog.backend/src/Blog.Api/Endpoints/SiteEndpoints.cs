@@ -22,7 +22,9 @@ public sealed record TrackBody(
     [property: NotUserText("埋点来源不公开展示"), MaxSize(1024)] string? Referrer,
     [property: NotUserText("UTM 参数"), MaxSize(80)] string? UtmSource,
     [property: NotUserText("UTM 参数"), MaxSize(80)] string? UtmMedium,
-    [property: NotUserText("UTM 参数"), MaxSize(80)] string? UtmCampaign) : IRequestBody;
+    [property: NotUserText("UTM 参数"), MaxSize(80)] string? UtmCampaign,
+    [property: NotUserText("统计标识，仅用于去重"), MaxSize(34)] string? VisitorId = null,
+    bool IncludeVisitDetails = false) : IRequestBody;
 
 public sealed record SiteSettingsBody(
     [property: HttpUrl, System.ComponentModel.DataAnnotations.Required] string SiteUrl,
@@ -101,6 +103,11 @@ internal static class SiteEndpoints
         admin.MapGet("/referrers", async (int? days, int? limit, IAnalyticsQueries q, CancellationToken ct) => TypedResults.Ok(await q.ReferrersAsync(days ?? 30, limit ?? 30, ct)));
         admin.MapGet("/bots", async (int? days, int? limit, IAnalyticsQueries q, CancellationToken ct) => TypedResults.Ok(await q.BotsAsync(days ?? 30, limit ?? 20, ct)));
         admin.MapGet("/crawlers", async (int? days, ICrawlerQueries q, CancellationToken ct) => TypedResults.Ok(await q.ReportAsync(days ?? 30, ct)));
+        admin.MapGet("/visit-ips", async (int? days, int? page, HttpContext http, IAnalyticsQueries q, CancellationToken ct) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            return TypedResults.Ok(await q.VisitIpsAsync(days ?? 7, page ?? 1, ct));
+        });
     }
 
     public static void MapSite(this IEndpointRouteBuilder api)
@@ -175,8 +182,15 @@ internal static class SiteEndpoints
 
     // ───────────── 统计 ─────────────
 
-    private static async Task<IResult> Track(TrackBody body, IAnalyticsService analytics, CancellationToken ct)
-        => TypedResults.Ok(await analytics.TrackAsync(new TrackPageViewCommand(body.Path, body.Title, body.Referrer, body.UtmSource, body.UtmMedium, body.UtmCampaign), ct));
+    private static async Task<IResult> Track(TrackBody body, HttpContext http, IAnalyticsService analytics, CancellationToken ct)
+    {
+        var ip = body.IncludeVisitDetails ? http.Connection.RemoteIpAddress : null;
+        if (ip?.IsIPv4MappedToIPv6 == true) ip = ip.MapToIPv4();
+        if (ip?.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6 && ip.ScopeId != 0)
+            ip = new System.Net.IPAddress(ip.GetAddressBytes());
+        return TypedResults.Ok(await analytics.TrackAsync(
+            new TrackPageViewCommand(body.Path, body.Title, body.Referrer, body.UtmSource, body.UtmMedium, body.UtmCampaign, body.VisitorId, ip?.ToString()), ct));
+    }
 
     // ───────────── 站点 ─────────────
 
